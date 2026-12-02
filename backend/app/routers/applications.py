@@ -14,6 +14,8 @@ from app.db import get_db
 from app.models import AppStatus, AuditEvent, CreditApplication, CustomerProfile, Decision, ReviewNote, RoleName, User
 from app.routers.profile import own_profile
 from app.schemas.applications import MAX_LIMIT, MIN_LIMIT, DraftIn, SubmitIn
+from app.schemas.reviews import SubmitInfoIn
+from app.services.notifications import notify
 from app.services.queries import build_application_query, paginate
 from app.services.rules_engine import get_active_rule_version
 from app.services.serializers import iso, num
@@ -119,6 +121,22 @@ def submit_draft(application_id: uuid.UUID, user: User = Depends(CUSTOMER), db: 
     db.commit()
     return serialize_application_customer(db, app, active_config(db))
 
+@router.post("/{application_id}/submit-info")
+def submit_info(application_id: uuid.UUID, body: SubmitInfoIn, user: User = Depends(CUSTOMER),
+                db: Session = Depends(get_db)):
+    """Customer answers an information request: Needs Information -> Under Review."""
+    app = get_own_application(db, user, application_id)
+    if app.application_status != AppStatus.NEEDS_INFORMATION:
+        raise conflict("INVALID_STATE_TRANSITION", "This application is not waiting for information.")
+    app.customer_response_note = body.customer_response_note
+    if body.requested_credit_limit is not None:
+        app.requested_credit_limit = body.requested_credit_limit
+    change_state(db, app, AppStatus.UNDER_REVIEW, user, "INFO_SUBMITTED", "Customer answered the information request")
+    if app.assigned_analyst_id:
+        notify(db, app.assigned_analyst_id, app.application_id, "Customer replied",
+               "The customer answered your request. Consider a reassessment if figures changed.")
+    db.commit()
+    return serialize_application_customer(db, app, active_config(db))
 
 @router.post("/{application_id}/withdraw")
 def withdraw(application_id: uuid.UUID, user: User = Depends(CUSTOMER), db: Session = Depends(get_db)):
