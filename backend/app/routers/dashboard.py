@@ -15,6 +15,7 @@ from app.services.dashboard import (
 )
 from app.services.queries import build_application_query
 from app.services.views import SYNTHETIC_NOTICE
+from app.services.monitoring import build_model_monitoring
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 STAFF = require_roles(RoleName.ANALYST, RoleName.MANAGER)
@@ -50,3 +51,9 @@ def export_csv(report: Literal["applications", "summary"] = "applications",
     name = f"finora_{report}_{datetime.now(timezone.utc):%Y%m%d}.csv"
     return Response(content, media_type="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+@router.get("/model-monitoring")
+def model_monitoring(date_from: date | None = None, date_to: date | None = None,
+                     user: User = Depends(require_roles(RoleName.MANAGER)), db: Session = Depends(get_db)):
+    """Approval rate, risk mix, failures and manager-override rate per AI model version (Bank Managers only)."""
+    return {**build_model_monitoring(db, date_from, date_to), "notice": SYNTHETIC_NOTICE}
