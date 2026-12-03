@@ -36,3 +36,14 @@ class RoleChangeIn(BaseModel):
 
 class StatusChangeIn(BaseModel):
     account_status: Literal["ACTIVE", "DISABLED"]
+
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    _pw = field_validator("new_password")(_strong_enough)

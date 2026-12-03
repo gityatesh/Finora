@@ -10,12 +10,13 @@ from app.config import settings
 from app.core.deps import get_current_user
 from app.core.errors import AppError
 from app.core.rate_limit import rate_limit
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import create_access_token, hash_password, hash_token, new_secret_token, verify_password
 from app.db import get_db
-from app.models import AccountStatus, CustomerProfile, Role, RoleName, User
-from app.schemas.auth import LoginIn, RegisterIn
+from app.models import AccountStatus, CustomerProfile, PasswordResetToken, Role, RoleName, User
+from app.schemas.auth import ForgotPasswordIn, LoginIn, RegisterIn, ResetPasswordIn
 from app.services import audit
 from app.services.serializers import serialize_user
+from app.services.mailer import queue_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -108,3 +109,44 @@ def logout(response: Response):
 @router.get("/me")
 def me(user: User = Depends(get_current_user)):
     return serialize_user(user)
+
+
+
+RESET_MINUTES = 30
+GENERIC_RESET_MESSAGE = "If an account exists for this email, a reset link has been sent."
+
+
+@router.post("/forgot-password", dependencies=[Depends(rate_limit(limit=5))])
+def forgot_password(body: ForgotPasswordIn, db: Session = Depends(get_db)):
+    """Same answer whether or not the email exists, so nobody can probe for accounts."""
+    user = db.scalars(select(User).where(User.email == body.email.lower())).first()
+    if user and user.account_status == AccountStatus.ACTIVE:
+        raw, hashed = new_secret_token()
+        db.add(PasswordResetToken(user_id=user.user_id, token_hash=hashed,
+                                  expires_at=datetime.now(timezone.utc) + timedelta(minutes=RESET_MINUTES)))
+        link = f"{settings.frontend_url}/reset-password?token={raw}"
+        queue_email(db, user.email, "Reset your Finora password",
+                    f"Hello {user.full_name},\n\nUse this link to set a new password:\n{link}\n\n"
+                    f"It works once and expires in {RESET_MINUTES} minutes. If this was not you, ignore this email.")
+        audit.log_event(db, "PASSWORD_RESET_REQUESTED", f"Password reset requested for {user.email}",
+                        actor_user_id=user.user_id)
+    db.commit()
+    return {"message": GENERIC_RESET_MESSAGE}
+
+
+@router.post("/reset-password", dependencies=[Depends(rate_limit(limit=10))])
+def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    row = db.scalars(select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_token(body.token))).first()
+    if row is None or row.used_at is not None or row.expires_at < now:
+        raise AppError(400, "INVALID_RESET_TOKEN", "This reset link is invalid or has expired.")
+    user = db.get(User, row.user_id)
+    user.password_hash = hash_password(body.new_password)
+    user.failed_login_count, user.locked_until = 0, None                 # a reset also clears a lockout
+    for t in db.scalars(select(PasswordResetToken).where(PasswordResetToken.user_id == user.user_id,
+                                                         PasswordResetToken.used_at.is_(None))).all():
+        t.used_at = now                                                  # single use: kills every open link
+    audit.log_event(db, "PASSWORD_RESET_DONE", f"Password reset completed for {user.email}",
+                    actor_user_id=user.user_id)
+    db.commit()
+    return {"message": "Password updated. You can log in now."}

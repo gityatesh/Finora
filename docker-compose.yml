@@ -76,6 +76,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    SMTP_HOST: mailpit
+    SMTP_PORT: "1025"
 
 volumes:
   pgdata:

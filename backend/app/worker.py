@@ -1,4 +1,4 @@
-"""Background worker (feature 8): checks SLA breaches every few minutes.
+"""Background worker (features 6 and 8): SLA checks and email sending.
 Runs as its OWN container so each job runs exactly once (the backend runs 2 processes)."""
 import logging
 from datetime import datetime, timedelta, timezone
@@ -10,10 +10,12 @@ from app.db import SessionLocal
 from app.models import Alert, AppStatus, CreditApplication
 from app.routers.applications import active_config
 from app.services.alerts import raise_alert
+from app.services.mailer import send_pending_emails
 
 log = logging.getLogger("worker")
 PENDING = (AppStatus.UNDER_REVIEW, AppStatus.UNDER_APPEAL, AppStatus.PENDING_SECOND_APPROVAL)
 CHECK_EVERY_MINUTES = 5
+EMAIL_EVERY_SECONDS = 10
 
 
 def check_sla_breaches(db, now: datetime | None = None) -> int:
@@ -49,10 +51,22 @@ def run_job():
             log.exception("SLA check failed")
 
 
+def run_email_job():
+    with SessionLocal() as db:
+        try:
+            n = send_pending_emails(db)
+            if n:
+                log.info("Sent %s email(s)", n)
+        except Exception:
+            db.rollback()
+            log.exception("Email job failed")
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     run_job()                                   # once at start-up
     scheduler = BlockingScheduler()
     scheduler.add_job(run_job, "interval", minutes=CHECK_EVERY_MINUTES)
-    log.info("Worker started: SLA check every %s minutes", CHECK_EVERY_MINUTES)
+    scheduler.add_job(run_email_job, "interval", seconds=EMAIL_EVERY_SECONDS)
+    log.info("Worker started: SLA check every %s min, emails every %s s", CHECK_EVERY_MINUTES, EMAIL_EVERY_SECONDS)
     scheduler.start()
