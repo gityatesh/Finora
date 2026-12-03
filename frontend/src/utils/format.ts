@@ -1,6 +1,8 @@
 import type {
   AiRecommendation,
+  AnalystRecommendation,
   EmploymentStatus,
+  ReviewNote,
 } from '../types/api';
 
 /**
@@ -108,4 +110,34 @@ export function formatCreditHistory(months: number | null | undefined): string {
     return `${months} months (${yearLabel})`;
   }
   return `${months} months (${yearLabel} ${rem} ${rem === 1 ? 'mo' : 'mos'})`;
+}
+
+export interface ParsedAnalystRecommendation {
+  recommendation: AnalystRecommendation;
+  note: string;
+  authorName: string | null;
+  createdAt: string;
+}
+
+export function extractAnalystRecommendation(
+  reviewNotes: ReviewNote[] | null | undefined
+): ParsedAnalystRecommendation | null {
+  if (!reviewNotes || reviewNotes.length === 0) return null;
+  const sorted = [...reviewNotes].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+  for (const item of sorted) {
+    const match = item.note_text.match(
+      /^ANALYST RECOMMENDATION:\s*(APPROVE|REJECT)\.\s*([\s\S]*)$/
+    );
+    if (match) {
+      return {
+        recommendation: match[1] as AnalystRecommendation,
+        note: match[2].trim(),
+        authorName: item.author?.full_name ?? null,
+        createdAt: item.created_at,
+      };
+    }
+  }
+  return null;
 }

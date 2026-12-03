@@ -4,6 +4,7 @@ import { LoadingSpinner } from './components/Feedback';
 import { ProtectedRoute, PublicOnlyRoute } from './components/ProtectedRoute';
 import { AuthProvider, getRoleHomePath, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
@@ -14,13 +15,15 @@ import { ApplicationsListPage } from './pages/customer/ApplicationsListPage';
 import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
 import { NotificationsPage } from './pages/customer/NotificationsPage';
 import { ProfilePage } from './pages/customer/ProfilePage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { AppealsQueuePage } from './pages/manager/AppealsQueuePage';
 import { ManagerOverviewPage } from './pages/manager/ManagerOverviewPage';
+import { ModelMonitoringPage } from './pages/manager/ModelMonitoringPage';
 import { SecondApprovalsPage } from './pages/manager/SecondApprovalsPage';
+import { PolicyRulesPage } from './pages/rules/PolicyRulesPage';
 import { StaffAlertsPage } from './pages/staff/StaffAlertsPage';
 import { StaffCaseDetailPage } from './pages/staff/StaffCaseDetailPage';
 import { StaffCaseQueuePage } from './pages/staff/StaffCaseQueuePage';
+import { StaffDashboardPage } from './pages/staff/StaffDashboardPage';
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
@@ -92,25 +95,33 @@ function AppRoutes() {
       >
         <Route index element={<StaffCaseQueuePage />} />
         <Route path="cases/:id" element={<StaffCaseDetailPage />} />
-        <Route
-          path="dashboard"
-          element={
-            <PlaceholderPage
-              title="Portfolio Dashboard"
-              description="Monitor application counts, risk distribution, and CSV exports."
-            />
-          }
-        />
+        <Route path="dashboard" element={<StaffDashboardPage />} />
         <Route path="alerts" element={<StaffAlertsPage />} />
-        <Route
-          path="notifications"
-          element={
-            <PlaceholderPage
-              title="Notifications"
-              description="Review case assignments and customer replies."
-            />
-          }
-        />
+        <Route path="notifications" element={<NotificationsPage />} />
+      </Route>
+
+      {/* Shared Staff Analytics Dashboard Alias (ANALYST & MANAGER) */}
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute allowedRoles={['ANALYST', 'MANAGER']}>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<StaffDashboardPage />} />
+      </Route>
+
+      {/* Shared Policy Rules Alias (MANAGER & ADMIN) */}
+      <Route
+        path="/rules"
+        element={
+          <ProtectedRoute allowedRoles={['MANAGER', 'ADMIN']}>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<PolicyRulesPage />} />
       </Route>
 
       {/* Shared Staff Alerts Center (ANALYST & MANAGER) */}
@@ -137,42 +148,10 @@ function AppRoutes() {
         <Route index element={<ManagerOverviewPage />} />
         <Route path="second-approvals" element={<SecondApprovalsPage />} />
         <Route path="appeals" element={<AppealsQueuePage />} />
-        <Route
-          path="dashboard"
-          element={
-            <PlaceholderPage
-              title="Portfolio Dashboard"
-              description="Analyze portfolio KPIs, approval rates, risk mix, and export CSV reports."
-            />
-          }
-        />
-        <Route
-          path="model-monitoring"
-          element={
-            <PlaceholderPage
-              title="LimitForge Model Monitoring"
-              description="Track approval rates, failure rates, risk mix, and override rates per AI model version."
-            />
-          }
-        />
-        <Route
-          path="rules"
-          element={
-            <PlaceholderPage
-              title="Active Credit Policy Rules"
-              description="Inspect the active policy thresholds, escalation limits, and SLA configuration."
-            />
-          }
-        />
-        <Route
-          path="notifications"
-          element={
-            <PlaceholderPage
-              title="Notifications"
-              description="Review escalations, appeals, and second-approval updates."
-            />
-          }
-        />
+        <Route path="dashboard" element={<StaffDashboardPage />} />
+        <Route path="model-monitoring" element={<ModelMonitoringPage />} />
+        <Route path="rules" element={<PolicyRulesPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       {/* System Administrator Workspace */}
@@ -184,33 +163,9 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route
-          index
-          element={
-            <PlaceholderPage
-              title="User Management"
-              description="Search users, create staff or customer accounts, change roles, toggle status, and unlock accounts."
-            />
-          }
-        />
-        <Route
-          path="rules"
-          element={
-            <PlaceholderPage
-              title="Policy Rules Configuration"
-              description="Create, version, and activate decision policy rules."
-            />
-          }
-        />
-        <Route
-          path="notifications"
-          element={
-            <PlaceholderPage
-              title="Notifications"
-              description="System and administrative notifications."
-            />
-          }
-        />
+        <Route index element={<AdminUsersPage />} />
+        <Route path="rules" element={<PolicyRulesPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

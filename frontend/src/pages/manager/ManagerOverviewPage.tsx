@@ -7,6 +7,7 @@ import {
   BarChart3,
   Briefcase,
   CheckSquare,
+  MessageSquareText,
   RefreshCw,
   Scale,
   Settings2,
@@ -24,9 +25,20 @@ import { useAuth } from '../../context/AuthContext';
 import type {
   AlertItem,
   AppealQueueItem,
+  StaffApplicationDetail,
   StaffApplicationListItem,
 } from '../../types/api';
-import { formatCurrency, formatDateTime } from '../../utils/format';
+import {
+  extractAnalystRecommendation,
+  formatCurrency,
+  formatDateTime,
+  type ParsedAnalystRecommendation,
+} from '../../utils/format';
+
+interface RecommendedCasePreview {
+  item: StaffApplicationListItem;
+  rec: ParsedAnalystRecommendation;
+}
 
 interface OverviewState {
   openAppealsCount: number;
@@ -36,6 +48,7 @@ interface OverviewState {
   openAlertsCount: number;
   recentAlerts: AlertItem[];
   activeReviewCount: number;
+  recommendedCases: RecommendedCasePreview[];
 }
 
 export function ManagerOverviewPage() {
@@ -59,9 +72,27 @@ export function ManagerOverviewPage() {
         applicationsApi.list<StaffApplicationListItem>({
           status: 'UNDER_REVIEW',
           page: 1,
-          page_size: 1,
+          page_size: 20,
         }),
       ]);
+
+      const detailResults = await Promise.allSettled(
+        reviewRes.items.map((item) =>
+          applicationsApi.get<StaffApplicationDetail>(item.application_id)
+        )
+      );
+      const recommendedCases: RecommendedCasePreview[] = [];
+      detailResults.forEach((res, idx) => {
+        if (res.status === 'fulfilled') {
+          const rec = extractAnalystRecommendation(res.value.review_notes);
+          if (rec) {
+            recommendedCases.push({
+              item: reviewRes.items[idx],
+              rec,
+            });
+          }
+        }
+      });
 
       setData({
         openAppealsCount: appealsRes.open_count,
@@ -71,6 +102,7 @@ export function ManagerOverviewPage() {
         openAlertsCount: alertsRes.open_count,
         recentAlerts: alertsRes.items,
         activeReviewCount: reviewRes.total,
+        recommendedCases,
       });
     } catch (err) {
       setError(
@@ -210,6 +242,76 @@ export function ManagerOverviewPage() {
             </p>
           </Link>
         </div>
+      )}
+
+      {/* Analyst Recommendations Awaiting Manager Review */}
+      {data && data.recommendedCases.length > 0 && (
+        <section className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 pb-3">
+            <div className="flex items-center gap-2">
+              <MessageSquareText className="h-5 w-5 text-indigo-600" />
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Analyst Recommendations Awaiting Manager Review
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Under-review cases where an analyst logged an approval or
+                  rejection recommendation for your decision.
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+              {data.recommendedCases.length}{' '}
+              {data.recommendedCases.length === 1 ? 'case' : 'cases'}
+            </span>
+          </div>
+
+          <ul className="mt-3 divide-y divide-indigo-100">
+            {data.recommendedCases.map(({ item, rec }) => (
+              <li
+                key={item.application_id}
+                className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                      {item.customer_name}{' '}
+                      <span className="font-mono text-xs font-normal text-slate-500">
+                        ({item.customer_reference})
+                      </span>
+                    </p>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                        rec.recommendation === 'APPROVE'
+                          ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                          : 'bg-rose-50 text-rose-800 ring-rose-200'
+                      }`}
+                    >
+                      Analyst Recommendation: {rec.recommendation}
+                    </span>
+                  </div>
+                  {rec.note && (
+                    <p className="line-clamp-2 text-xs text-slate-700">
+                      &ldquo;{rec.note}&rdquo;
+                    </p>
+                  )}
+                  <p className="text-[11px] text-slate-500">
+                    Requested {formatCurrency(item.requested_credit_limit)} ·{' '}
+                    {rec.authorName ? `Recommended by ${rec.authorName} · ` : ''}
+                    {formatDateTime(rec.createdAt)}
+                  </p>
+                </div>
+
+                <Link
+                  to={`/analyst/cases/${item.application_id}`}
+                  className="shrink-0 self-start rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 sm:self-center"
+                >
+                  Review Case
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {/* Actionable Previews */}

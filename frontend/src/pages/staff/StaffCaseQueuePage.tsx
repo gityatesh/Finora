@@ -7,6 +7,7 @@ import {
   Eye,
   Hand,
   Loader2,
+  MessageSquareText,
   RefreshCw,
   Search,
   UserCheck,
@@ -28,10 +29,16 @@ import { useToast } from '../../context/ToastContext';
 import type {
   ApplicationStatus,
   RiskCategory,
+  StaffApplicationDetail,
   StaffApplicationListItem,
   User,
 } from '../../types/api';
-import { formatCurrency, formatDateTime } from '../../utils/format';
+import {
+  extractAnalystRecommendation,
+  formatCurrency,
+  formatDateTime,
+  type ParsedAnalystRecommendation,
+} from '../../utils/format';
 
 type StatusTabValue = '' | ApplicationStatus;
 type AssignmentFilter = 'all' | 'unassigned' | 'mine';
@@ -64,6 +71,9 @@ export function StaffCaseQueuePage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [analystsById, setAnalystsById] = useState<Record<string, User>>({});
+  const [analystRecs, setAnalystRecs] = useState<
+    Record<string, ParsedAnalystRecommendation>
+  >({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
@@ -117,6 +127,37 @@ export function StaffCaseQueuePage() {
     void loadCases();
   }, [loadCases]);
 
+  useEffect(() => {
+    const underReviewIds = items
+      .filter((item) => item.application_status === 'UNDER_REVIEW')
+      .map((item) => item.application_id);
+    if (underReviewIds.length === 0) {
+      setAnalystRecs({});
+      return;
+    }
+    let active = true;
+    Promise.allSettled(
+      underReviewIds.map((id) =>
+        applicationsApi.get<StaffApplicationDetail>(id)
+      )
+    ).then((results) => {
+      if (!active) return;
+      const next: Record<string, ParsedAnalystRecommendation> = {};
+      results.forEach((res, idx) => {
+        if (res.status === 'fulfilled') {
+          const parsed = extractAnalystRecommendation(res.value.review_notes);
+          if (parsed) {
+            next[underReviewIds[idx]] = parsed;
+          }
+        }
+      });
+      setAnalystRecs(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, [items]);
+
   const handleClaim = async (item: StaffApplicationListItem) => {
     setClaimingId(item.application_id);
     try {
@@ -124,11 +165,10 @@ export function StaffCaseQueuePage() {
       showToast({
         type: 'success',
         title: 'Case claimed',
-        message: `${updated.customer.full_name}'s case is now Under Review${
-          updated.assigned_analyst
+        message: `${updated.customer.full_name}'s case is now Under Review${updated.assigned_analyst
             ? ` and assigned to ${updated.assigned_analyst.full_name}`
             : ''
-        }.`,
+          }.`,
       });
       await loadCases();
     } catch (err) {
@@ -240,11 +280,10 @@ export function StaffCaseQueuePage() {
                   setStatusFilter(tab.value);
                   setPage(1);
                 }}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  active
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${active
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
+                  }`}
               >
                 {tab.label}
               </button>
@@ -289,11 +328,10 @@ export function StaffCaseQueuePage() {
                   setAssignmentFilter('all');
                   setPage(1);
                 }}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                  assignmentFilter === 'all'
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${assignmentFilter === 'all'
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 All Cases
               </button>
@@ -303,11 +341,10 @@ export function StaffCaseQueuePage() {
                   setAssignmentFilter('unassigned');
                   setPage(1);
                 }}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                  assignmentFilter === 'unassigned'
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${assignmentFilter === 'unassigned'
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 Unassigned
               </button>
@@ -318,11 +355,10 @@ export function StaffCaseQueuePage() {
                     setAssignmentFilter('mine');
                     setPage(1);
                   }}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                    assignmentFilter === 'mine'
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${assignmentFilter === 'mine'
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                    }`}
                 >
                   Assigned to Me
                 </button>
@@ -435,11 +471,30 @@ export function StaffCaseQueuePage() {
                         </p>
                       </td>
 
-                      <td className="whitespace-nowrap px-5 py-4">
-                        <ApplicationStatusBadge
-                          status={item.application_status}
-                          label={item.status_label}
-                        />
+                      <td className="px-5 py-4">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <ApplicationStatusBadge
+                            status={item.application_status}
+                            label={item.status_label}
+                          />
+                          {item.application_status === 'UNDER_REVIEW' &&
+                            analystRecs[item.application_id] && (
+                              <span
+                                title={analystRecs[item.application_id].note}
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${analystRecs[item.application_id].recommendation ===
+                                    'APPROVE'
+                                    ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+                                    : 'bg-rose-50 text-rose-800 ring-rose-200'
+                                  }`}
+                              >
+                                <MessageSquareText className="h-3 w-3 shrink-0" />
+                                <span>
+                                  Analyst Recommendation:{' '}
+                                  {analystRecs[item.application_id].recommendation}
+                                </span>
+                              </span>
+                            )}
+                        </div>
                       </td>
 
                       <td className="px-5 py-4">

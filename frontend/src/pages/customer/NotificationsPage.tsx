@@ -184,15 +184,26 @@ export function NotificationsPage() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0 pl-5 sm:pl-0">
-                {item.application_id && user?.role === 'CUSTOMER' && (
-                  <Link
-                    to={`/customer/applications/${item.application_id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    <span>View Application</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
-                )}
+                {item.application_id &&
+                  (user?.role === 'CUSTOMER' ||
+                    user?.role === 'ANALYST' ||
+                    user?.role === 'MANAGER') && (
+                    <Link
+                      to={
+                        user.role === 'CUSTOMER'
+                          ? `/customer/applications/${item.application_id}`
+                          : `/analyst/cases/${item.application_id}`
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <span>
+                        {user.role === 'CUSTOMER'
+                          ? 'View Application'
+                          : 'Inspect Case'}
+                      </span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
                 {!item.is_read && (
                   <button
                     type="button"
