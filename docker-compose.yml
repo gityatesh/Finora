@@ -1,0 +1,85 @@
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-finora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finora_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-finora}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  limitforge:
+    build: ./limitforge_service
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  bureau:
+    build: ./bureau_service
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-finora}:${POSTGRES_PASSWORD:-finora_dev_password}@db:5432/${POSTGRES_DB:-finora}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
+      LIMITFORGE_URL: http://limitforge:8001
+      BUREAU_URL: http://bureau:8002
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SEED_DEMO: ${SEED_DEMO:-true}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      limitforge:
+        condition: service_healthy
+      bureau:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-finora}:${POSTGRES_PASSWORD:-finora_dev_password}@db:5432/${POSTGRES_DB:-finora}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
