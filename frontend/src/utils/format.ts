@@ -1,3 +1,8 @@
+import type {
+  AiRecommendation,
+  EmploymentStatus,
+} from '../types/api';
+
 /**
  * Formatting helpers for currency, dates, and enums.
  * All UTC ISO-8601 timestamps from the API are converted to readable local date/time strings.
@@ -49,4 +54,58 @@ export function formatRelativeTime(isoString: string | null | undefined): string
   if (absSeconds < 86400) return rtf.format(Math.round(diffSeconds / 3600), 'hour');
   if (absSeconds < 604800) return rtf.format(Math.round(diffSeconds / 86400), 'day');
   return formatDateTime(isoString);
+}
+
+export function formatPercent(
+  ratio: number | null | undefined,
+  digits = 1
+): string {
+  if (ratio === null || ratio === undefined || Number.isNaN(ratio)) return '—';
+  return `${(ratio * 100).toFixed(digits)}%`;
+}
+
+export function formatEmploymentStatus(
+  status: EmploymentStatus | null | undefined
+): string {
+  switch (status) {
+    case 'SALARIED':
+      return 'Salaried';
+    case 'SELF_EMPLOYED':
+      return 'Self-Employed';
+    case 'STUDENT':
+      return 'Student';
+    case 'UNEMPLOYED':
+      return 'Unemployed';
+    default:
+      return '—';
+  }
+}
+
+export function formatAiRecommendation(
+  rec: AiRecommendation | null | undefined
+): string {
+  switch (rec) {
+    case 'APPROVE_WITHIN_LIMIT':
+      return 'Approve Within Limit';
+    case 'APPROVE_REDUCED_LIMIT':
+      return 'Approve Reduced Limit';
+    case 'DECLINE':
+      return 'Decline';
+    default:
+      return '—';
+  }
+}
+
+export function formatCreditHistory(months: number | null | undefined): string {
+  if (months === null || months === undefined || Number.isNaN(months)) return '—';
+  if (months < 12) {
+    return `${months} ${months === 1 ? 'month' : 'months'}`;
+  }
+  const years = Math.floor(months / 12);
+  const rem = months % 12;
+  const yearLabel = `${years} ${years === 1 ? 'yr' : 'yrs'}`;
+  if (rem === 0) {
+    return `${months} months (${yearLabel})`;
+  }
+  return `${months} months (${yearLabel} ${rem} ${rem === 1 ? 'mo' : 'mos'})`;
 }

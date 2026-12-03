@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -29,6 +29,7 @@ interface NavItem {
   label: string;
   to: string;
   end?: boolean;
+  matchPrefixes?: string[];
   icon: React.ReactNode;
 }
 
@@ -66,6 +67,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
       label: 'Work Queue',
       to: '/analyst',
       end: true,
+      matchPrefixes: ['/analyst/cases'],
       icon: <Briefcase className="h-4 w-4" />,
     },
     {
@@ -87,8 +89,9 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   MANAGER: [
     {
       label: 'Case Queue',
-      to: '/manager',
+      to: '/analyst',
       end: true,
+      matchPrefixes: ['/analyst/cases'],
       icon: <Briefcase className="h-4 w-4" />,
     },
     {
@@ -156,6 +159,7 @@ const ROLE_BADGE_CLASSES: Record<Role, string> = {
 
 export function AppLayout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -180,13 +184,20 @@ export function AppLayout() {
           to={item.to}
           end={item.end}
           onClick={onNavigate}
-          className={({ isActive }) =>
-            `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-              isActive
+          className={({ isActive }) => {
+            const active =
+              isActive ||
+              Boolean(
+                item.matchPrefixes?.some((prefix) =>
+                  location.pathname.startsWith(prefix)
+                )
+              );
+            return `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+              active
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-            }`
-          }
+            }`;
+          }}
         >
           {item.icon}
           <span>{item.label}</span>

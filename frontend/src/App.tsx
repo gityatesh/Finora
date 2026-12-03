@@ -15,6 +15,8 @@ import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
 import { NotificationsPage } from './pages/customer/NotificationsPage';
 import { ProfilePage } from './pages/customer/ProfilePage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { StaffCaseDetailPage } from './pages/staff/StaffCaseDetailPage';
+import { StaffCaseQueuePage } from './pages/staff/StaffCaseQueuePage';
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
@@ -75,24 +77,17 @@ function AppRoutes() {
         <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
-      {/* Credit Analyst Workspace */}
+      {/* Staff & Analyst Case Review Workbench (ANALYST & MANAGER) */}
       <Route
         path="/analyst"
         element={
-          <ProtectedRoute allowedRoles={['ANALYST']}>
+          <ProtectedRoute allowedRoles={['ANALYST', 'MANAGER']}>
             <AppLayout />
           </ProtectedRoute>
         }
       >
-        <Route
-          index
-          element={
-            <PlaceholderPage
-              title="Analyst Work Queue"
-              description="Claim applications, inspect LimitForge AI risk assessments, bureau reports, and reason codes."
-            />
-          }
-        />
+        <Route index element={<StaffCaseQueuePage />} />
+        <Route path="cases/:id" element={<StaffCaseDetailPage />} />
         <Route
           path="dashboard"
           element={
@@ -131,15 +126,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route
-          index
-          element={
-            <PlaceholderPage
-              title="Manager Case Queue"
-              description="Assign analysts, review escalated cases, and issue override decisions."
-            />
-          }
-        />
+        <Route index element={<StaffCaseQueuePage />} />
         <Route
           path="second-approvals"
           element={

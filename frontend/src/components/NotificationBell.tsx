@@ -126,9 +126,14 @@ export function NotificationBell() {
     if (!item.is_read) {
       void handleMarkRead(item.notification_id);
     }
-    if (item.application_id && user?.role === 'CUSTOMER') {
-      setOpen(false);
-      navigate(`/customer/applications/${item.application_id}`);
+    if (item.application_id) {
+      if (user?.role === 'CUSTOMER') {
+        setOpen(false);
+        navigate(`/customer/applications/${item.application_id}`);
+      } else if (user?.role === 'ANALYST' || user?.role === 'MANAGER') {
+        setOpen(false);
+        navigate(`/analyst/cases/${item.application_id}`);
+      }
     }
   };
 
@@ -207,7 +212,10 @@ export function NotificationBell() {
             ) : (
               items.map((item) => {
                 const isClickable = Boolean(
-                  item.application_id && user?.role === 'CUSTOMER'
+                  item.application_id &&
+                    (user?.role === 'CUSTOMER' ||
+                      user?.role === 'ANALYST' ||
+                      user?.role === 'MANAGER')
                 );
                 return (
                   <div

@@ -187,13 +187,15 @@ export function ApplicationFormPage() {
         });
       }
 
+      setExistingApp(submitted);
       showToast({
         type: 'success',
         title: 'Application submitted',
-        message:
-          'Your credit bureau and LimitForge AI risk checks are complete.',
+        message: `Status: ${submitted.status_label}. Your credit bureau and LimitForge AI risk checks are complete.`,
       });
-      navigate(`/customer/applications/${submitted.application_id}`);
+      navigate(`/customer/applications/${submitted.application_id}`, {
+        state: { application: submitted },
+      });
     } catch (err) {
       if (isApiError(err)) {
         setFormError(err.message);
@@ -316,7 +318,7 @@ export function ApplicationFormPage() {
                 id="requested_credit_limit"
                 type="number"
                 min="1"
-                step="100"
+                step="any"
                 disabled={isBusy}
                 value={requestedLimit}
                 onChange={(e) => setRequestedLimit(e.target.value)}

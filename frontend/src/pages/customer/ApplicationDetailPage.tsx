@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -19,17 +19,33 @@ import {
   ApplicationStatusBadge,
 } from '../../components/StatusBadge';
 import { useToast } from '../../context/ToastContext';
-import type { AuditEvent, CustomerApplicationDetail } from '../../types/api';
+import type { CustomerApplicationDetail } from '../../types/api';
 import { formatCurrency, formatDateTime } from '../../utils/format';
+
+interface CustomerTimelineEvent {
+  id: string;
+  title: string;
+  description?: string;
+  timestamp: string | null;
+  statusTag?: string;
+}
 
 export function ApplicationDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const { showToast } = useToast();
 
+  const initialApplication = useMemo(() => {
+    const state = location.state as { application?: CustomerApplicationDetail } | null;
+    if (state?.application && state.application.application_id === id) {
+      return state.application;
+    }
+    return null;
+  }, [id, location.state]);
+
   const [application, setApplication] =
-    useState<CustomerApplicationDetail | null>(null);
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+    useState<CustomerApplicationDetail | null>(initialApplication);
+  const [loading, setLoading] = useState(!initialApplication);
   const [error, setError] = useState<string | null>(null);
 
   // Draft submit state
@@ -55,15 +71,13 @@ export function ApplicationDetailPage() {
 
   const loadDetail = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
+    if (!initialApplication) {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const [appRes, auditRes] = await Promise.all([
-        applicationsApi.get<CustomerApplicationDetail>(id),
-        applicationsApi.getAudit(id),
-      ]);
+      const appRes = await applicationsApi.get<CustomerApplicationDetail>(id);
       setApplication(appRes);
-      setAuditEvents(auditRes);
       setRevisedLimit(
         appRes.requested_credit_limit !== null &&
           appRes.requested_credit_limit !== undefined
@@ -77,21 +91,11 @@ export function ApplicationDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, initialApplication]);
 
   useEffect(() => {
     void loadDetail();
   }, [loadDetail]);
-
-  const refreshAudit = useCallback(async () => {
-    if (!id) return;
-    try {
-      const auditRes = await applicationsApi.getAudit(id);
-      setAuditEvents(auditRes);
-    } catch {
-      // Non-blocking refresh
-    }
-  }, [id]);
 
   const handleSubmitDraft = async () => {
     if (!id) return;
@@ -99,12 +103,16 @@ export function ApplicationDetailPage() {
     try {
       const updated = await applicationsApi.submitDraft(id);
       setApplication(updated);
-      await refreshAudit();
+      setRevisedLimit(
+        updated.requested_credit_limit !== null &&
+          updated.requested_credit_limit !== undefined
+          ? String(updated.requested_credit_limit)
+          : ''
+      );
       showToast({
         type: 'success',
         title: 'Application submitted',
-        message:
-          'Credit bureau and LimitForge AI checks have completed.',
+        message: `Status: ${updated.status_label}. Credit bureau and LimitForge AI checks have completed.`,
       });
     } catch (err) {
       showToast({
@@ -146,7 +154,6 @@ export function ApplicationDetailPage() {
       });
       setApplication(updated);
       setInfoReply('');
-      await refreshAudit();
       showToast({
         type: 'success',
         title: 'Response submitted',
@@ -168,7 +175,6 @@ export function ApplicationDetailPage() {
       const updated = await applicationsApi.withdraw(id);
       setApplication(updated);
       setConfirmWithdraw(false);
-      await refreshAudit();
       showToast({
         type: 'info',
         title: 'Application withdrawn',
@@ -206,7 +212,6 @@ export function ApplicationDetailPage() {
       setApplication(updated);
       setSubmittedAppealReason(trimmed);
       setAppealReason('');
-      await refreshAudit();
       showToast({
         type: 'success',
         title: 'Appeal submitted',
@@ -531,7 +536,7 @@ export function ApplicationDetailPage() {
                   id="revised_limit"
                   type="number"
                   min="1"
-                  step="100"
+                  step="any"
                   value={revisedLimit}
                   onChange={(e) => setRevisedLimit(e.target.value)}
                   className="mt-1.5 block w-full max-w-xs rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
@@ -657,7 +662,7 @@ export function ApplicationDetailPage() {
         </section>
       )}
 
-      {/* Vertical Audit Timeline */}
+      {/* Customer-Safe Application Timeline */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center gap-2.5">
           <Clock className="h-5 w-5 text-indigo-600" />
@@ -671,39 +676,142 @@ export function ApplicationDetailPage() {
           </div>
         </div>
 
-        {auditEvents.length === 0 ? (
-          <p className="text-sm text-slate-500">No timeline events recorded yet.</p>
-        ) : (
-          <ol className="relative ml-3 space-y-6 border-l border-slate-200 pl-6">
-            {auditEvents.map((evt) => (
-              <li key={evt.sequence_number} className="relative">
-                <span className="absolute -left-[1.95rem] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-indigo-600 ring-4 ring-white" />
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {evt.event_description}
-                  </p>
-                  <time className="text-xs text-slate-500">
-                    {formatDateTime(evt.timestamp)}
-                  </time>
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  {evt.new_state && (
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                      {evt.previous_state
-                        ? `${evt.previous_state} → ${evt.new_state}`
-                        : evt.new_state}
-                    </span>
+        {(() => {
+          const milestones: CustomerTimelineEvent[] = [];
+
+          if (application.submission_date) {
+            milestones.push({
+              id: 'submitted',
+              title: 'Application Submitted',
+              description: `Requested credit limit of ${formatCurrency(
+                application.requested_credit_limit
+              )}.`,
+              timestamp: application.submission_date,
+              statusTag: 'SUBMITTED',
+            });
+          } else {
+            milestones.push({
+              id: 'draft',
+              title: 'Draft Saved',
+              description: 'Application saved as a draft and awaiting submission.',
+              timestamp: application.updated_at,
+              statusTag: 'DRAFT',
+            });
+          }
+
+          info_requests.forEach((req, idx) => {
+            milestones.push({
+              id: `info-req-${idx}`,
+              title: 'Additional Information Requested',
+              description: req.message,
+              timestamp: req.created_at,
+              statusTag: 'NEEDS_INFORMATION',
+            });
+          });
+
+          if (application.customer_response_note) {
+            milestones.push({
+              id: 'info-response',
+              title: 'Information Response Submitted',
+              description: application.customer_response_note,
+              timestamp: application.updated_at,
+              statusTag: 'UNDER_REVIEW',
+            });
+          }
+
+          if (decision) {
+            milestones.push({
+              id: 'decision',
+              title:
+                decision.decision_outcome === 'APPROVED'
+                  ? 'Application Approved'
+                  : 'Application Declined',
+              description:
+                decision.decision_outcome === 'APPROVED'
+                  ? `Approved credit limit: ${formatCurrency(
+                      decision.approved_credit_limit
+                    )}.`
+                  : decision.customer_explanation,
+              timestamp: decision.decided_at,
+              statusTag: decision.decision_outcome,
+            });
+          }
+
+          if (appeal) {
+            milestones.push({
+              id: 'appeal',
+              title: `Appeal ${appeal.appeal_status}`,
+              description: 'Customer appeal recorded for manager review.',
+              timestamp: appeal.submitted_at,
+              statusTag: 'UNDER_APPEAL',
+            });
+          }
+
+          if (
+            application.application_status === 'WITHDRAWN' &&
+            application.updated_at
+          ) {
+            milestones.push({
+              id: 'withdrawn',
+              title: 'Application Withdrawn',
+              description: 'You withdrew this application.',
+              timestamp: application.updated_at,
+              statusTag: 'WITHDRAWN',
+            });
+          } else if (
+            application.application_status === 'UNDER_REVIEW' &&
+            !application.customer_response_note &&
+            application.updated_at
+          ) {
+            milestones.push({
+              id: 'under-review',
+              title: 'Under Staff Review',
+              description: 'Your application is currently being reviewed.',
+              timestamp: application.updated_at,
+              statusTag: 'UNDER_REVIEW',
+            });
+          }
+
+          milestones.sort((a, b) => {
+            const ta = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+            const tb = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+            return ta - tb;
+          });
+
+          return milestones.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No timeline events recorded yet.
+            </p>
+          ) : (
+            <ol className="relative ml-3 space-y-6 border-l border-slate-200 pl-6">
+              {milestones.map((evt) => (
+                <li key={evt.id} className="relative">
+                  <span className="absolute -left-[1.95rem] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-indigo-600 ring-4 ring-white" />
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {evt.title}
+                    </p>
+                    <time className="text-xs text-slate-500">
+                      {formatDateTime(evt.timestamp)}
+                    </time>
+                  </div>
+                  {evt.description && (
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      {evt.description}
+                    </p>
                   )}
-                  {evt.actor && (
-                    <span>
-                      by {evt.actor.full_name} ({evt.actor.role})
-                    </span>
+                  {evt.statusTag && (
+                    <div className="mt-1.5">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                        {evt.statusTag}
+                      </span>
+                    </div>
                   )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
+                </li>
+              ))}
+            </ol>
+          );
+        })()}
       </section>
     </div>
   );
