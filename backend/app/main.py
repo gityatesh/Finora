@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.core.errors import register_error_handlers
 from app.routers import (
-    admin, alerts, applications, auth, dashboard, decisions, notifications, profile, reviews, rules,
+    admin, alerts, appeals, applications, auth, dashboard, decisions, notifications, profile, reviews, rules,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -27,7 +27,7 @@ app.add_middleware(
 register_error_handlers(app)
 
 api = APIRouter(prefix="/api/v1")
-for module in (auth, admin, profile, rules, applications, decisions, reviews, notifications, alerts, dashboard):
+for module in (auth, admin, profile, rules, applications, decisions, reviews, notifications, alerts, dashboard, appeals):
     api.include_router(module.router)
 app.include_router(api)
 
