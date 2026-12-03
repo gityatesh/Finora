@@ -8,6 +8,12 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { ApplicationDetailPage } from './pages/customer/ApplicationDetailPage';
+import { ApplicationFormPage } from './pages/customer/ApplicationFormPage';
+import { ApplicationsListPage } from './pages/customer/ApplicationsListPage';
+import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
+import { NotificationsPage } from './pages/customer/NotificationsPage';
+import { ProfilePage } from './pages/customer/ProfilePage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 
 function RootRedirect() {
@@ -56,51 +62,17 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route
-          index
-          element={
-            <PlaceholderPage
-              title="Customer Overview"
-              description="Track your credit limit applications, financial profile status, and decision explanations."
-            />
-          }
-        />
-        <Route
-          path="profile"
-          element={
-            <PlaceholderPage
-              title="Financial Profile & Bank Statements"
-              description="Manage income, expenses, debt, employment status, and upload CSV bank statements."
-            />
-          }
-        />
+        <Route index element={<CustomerDashboardPage />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route
           path="apply"
-          element={
-            <PlaceholderPage
-              title="New Credit Limit Application"
-              description="Save a draft or submit a new credit limit application for assessment."
-            />
-          }
+          element={<Navigate to="/customer/applications/new" replace />}
         />
-        <Route
-          path="applications"
-          element={
-            <PlaceholderPage
-              title="My Applications"
-              description="View application progress, respond to information requests, or file an appeal."
-            />
-          }
-        />
-        <Route
-          path="notifications"
-          element={
-            <PlaceholderPage
-              title="Notifications"
-              description="Review in-app notifications regarding your credit applications."
-            />
-          }
-        />
+        <Route path="applications" element={<ApplicationsListPage />} />
+        <Route path="applications/new" element={<ApplicationFormPage />} />
+        <Route path="applications/:id" element={<ApplicationDetailPage />} />
+        <Route path="applications/:id/edit" element={<ApplicationFormPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       {/* Credit Analyst Workspace */}

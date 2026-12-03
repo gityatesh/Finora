@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ROLE_LABELS, useAuth } from '../context/AuthContext';
 import type { Role } from '../types/api';
+import { NotificationBell } from './NotificationBell';
 import { SyntheticDataFooter } from './SyntheticDataFooter';
 
 interface NavItem {
@@ -46,7 +47,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     },
     {
       label: 'New Application',
-      to: '/customer/apply',
+      to: '/customer/applications/new',
       icon: <FilePlus2 className="h-4 w-4" />,
     },
     {
@@ -277,6 +278,8 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4">
+            <NotificationBell />
+
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-slate-900">
                 {user.full_name}
