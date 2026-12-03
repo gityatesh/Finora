@@ -1,112 +1,111 @@
-# LimitForge / Finora: Credit Decision and Risk Management Platform
+# Finora — Credit Decision & Risk Management Platform
 
-Backend for **Finora**, a credit decision platform built for UCS503 (Software Engineering).
-An AI model (LimitForge) advises; humans decide. All data is **synthetic** (academic prototype).
+**Finora** is a full-stack credit limit underwriting and risk management platform built for **UCS503 (Software Engineering)** at Thapar Institute of Engineering and Technology. A customer submits a credit-limit application, an AI risk engine (**LimitForge**) and a mock **Credit Bureau** evaluate the application in parallel, and human bank staff make the final credit decision under role-based governance, maker-checker controls, and a tamper-evident audit chain.
 
-## Architecture
+> **Synthetic Data Notice:** All customer profiles, bank statements, bureau scores, and credit decisions in Finora are synthetic and intended solely for academic demonstration.
 
+---
+
+## Key Features
+
+- **Role-Based Access Control (4 Roles):** Dedicated interfaces and API permissions for `CUSTOMER`, `ANALYST`, `MANAGER`, and `ADMIN`, secured with HTTP-only JWT cookies (`finora_token`), rate limiting, and 5-attempt account lockout protection.
+- **Customer Portal & CSV Statement Parsing:** Financial profile management, automated income/expense extraction from uploaded `.csv` bank statements (`docs/sample_statement.csv`), draft/submit application lifecycle, info-request responses, conditional withdrawal, and single-use rejection appeals.
+- **Parallel AI & Bureau Underwriting:** Submitting an application triggers concurrent calls to **LimitForge** (risk score, risk category, spending forecast, recommended limit, recommendation, and explainable reason codes) and the **Mock Credit Bureau** (300–900 score and band).
+- **Analyst & Manager Case Workbench:** Case claiming and assignment, internal staff notes, customer information requests, AI reassessment, analyst-to-manager recommendations, and override detection with mandatory written reasons.
+- **Maker-Checker (Four-Eyes) Governance:** Manager override approvals exceeding the active rule's dual-approval threshold transition to `PENDING_SECOND_APPROVAL` and require confirmation from a second, independent manager.
+- **Operations, Monitoring & Administration:** Real-time polling notifications, staff alerts, background email outbox and SLA breach worker, analytics dashboard with CSV export, AI model version monitoring, versioned policy rules engine, hash-chained audit logs, and user administration.
+
+---
+
+## System Architecture
+
+| Component | Port | Tech Stack & Responsibility |
+| :--- | :--- | :--- |
+| **Frontend (`frontend/`)** | `3000` | React 18, TypeScript, Vite, Tailwind CSS, React Router SPA |
+| **Backend API (`backend/`)** | `8000` | Python 3.11, FastAPI, SQLAlchemy 2.0, Alembic, Pydantic 2 (`/api/v1`, 211 passing tests) |
+| **Background Worker** | — | APScheduler worker sending queued outbox emails every 10s and checking SLA breaches every 5m |
+| **LimitForge AI (`limitforge_service/`)** | `8001` | ML risk scoring, credit limit recommendation, and reason-code microservice |
+| **Credit Bureau (`bureau_service/`)** | `8002` | Synthetic credit bureau microservice returning scores (`300–900`) and score bands |
+| **PostgreSQL 16** | `5433` | Primary relational database (`19` tables managed via Alembic) |
+| **Mailpit** | `1025` / `8025` | Local SMTP server (`1025`) and web inbox (`8025`) for password-reset emails |
+
+---
+
+## Repository Structure
+
+```text
+limitforge/
+├── backend/               # FastAPI REST API, Alembic migrations, services, worker, and 211 pytest tests
+├── bureau_service/        # Mock credit bureau microservice
+├── limitforge_service/    # LimitForge AI risk scoring & reason-code microservice
+├── frontend/              # React + TypeScript + Vite web application
+├── docs/                  # FRONTEND_GUIDE.md, openapi.json, and sample_statement.csv
+├── docker-compose.yml     # Multi-container orchestration for backend, worker, DB, AI, bureau, and Mailpit
+├── .env.example           # Environment template
+└── README.md              # Project overview and setup instructions
 ```
-Browser (frontend)  --HTTP/JSON-->  backend (FastAPI, :8000)
-                                      routers/   receive requests, check role (RBAC)
-                                      services/  workflow, rules, decisions, audit
-                                      models/    database tables (SQLAlchemy)
-                                      schemas/   input validation (Pydantic)
-                                         |
-        PostgreSQL (:5433)   LimitForge AI (:8001)   Credit Bureau (:8002)   Mailpit (:8025)
-                                         ^
-        worker  -> same code as backend; sends queued emails and checks SLA breaches
-```
 
-Why a separate worker? The backend runs 2 processes. A scheduler inside it would run every job twice.
-One worker container makes each job run exactly once.
+---
 
-## Run it
+## Quick Start (Local Development)
 
-Requires Docker.
+### Prerequisites
+- **Docker Desktop** (running)
+- **Node.js 20+ LTS** and `npm`
+
+### 1. Start the Backend & Microservices (Docker)
+From the repository root:
 
 ```bash
 cp .env.example .env
 docker compose up --build -d
-docker compose exec backend python -m scripts.seed     # demo users + default rules
+docker compose exec backend python -m scripts.seed
 ```
 
-- API docs: http://localhost:8000/docs
-- Fake email inbox (Mailpit): http://localhost:8025
-- Health: http://localhost:8000/health
+> **Note:** Do not run `docker compose down -v` unless you intend to wipe the PostgreSQL volume and re-seed the demo accounts.
 
-Database migrations (Alembic) run automatically when the backend starts.
-
-## Demo accounts (created by the seed script)
-
-| Role | Email | Password |
-|---|---|---|
-| Customer | customer@finora.dev | Customer@123 |
-| Credit Analyst | analyst@finora.dev | Analyst@123 |
-| Credit Analyst | analyst2@finora.dev | Analyst@123 |
-| Bank Manager | manager@finora.dev | Manager@123 |
-| Bank Manager (second approver) | manager2@finora.dev | Manager@123 |
-| System Administrator | admin@finora.dev | Admin@123 |
-
-## Run the tests
-
-Tests use a separate PostgreSQL database named `finora_test`.
+### 2. Start the Frontend (`http://localhost:3000`)
+In a new terminal window:
 
 ```bash
-docker compose up -d db
-docker compose exec db psql -U finora -c "CREATE DATABASE finora_test;"
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-pytest -q          # 211 tests
+cd frontend
+npm install
+npm run dev
 ```
 
-## Features
+The frontend runs strictly on **`http://localhost:3000`** to match the backend's `CORS_ORIGINS` policy.
 
-| # | Feature | Where |
-|---|---|---|
-| 1 | Reason codes: top factors behind the AI score | `limitforge_service`, assessments |
-| 2 | Mock credit bureau (fake CIBIL 300-900, synthetic) | `bureau_service` |
-| 3 | Maker-checker (four-eyes): big overrides need a second manager | `services/decisions.py` |
-| 4 | Tamper-proof audit log: each entry stores the hash of the previous one | `services/audit.py` |
-| 5 | Login protection: lockout after 5 failures, rate limiting | `routers/auth.py`, `core/rate_limit.py` |
-| 6 | Email notifications via an outbox; the worker sends to Mailpit | `services/mailer.py`, `worker.py` |
-| 7 | Password reset by single-use, expiring email link (30 min) | `routers/auth.py` |
-| 8 | Background SLA alerts (cases waiting longer than the rule allows) | `worker.py` |
-| 9 | Customer appeal: once only, rejected applications only, decided by a manager | `routers/appeals.py` |
-| 10 | Document upload: CSV bank statement fills income and expenses | `services/statement_parser.py` |
-| 11 | Data masking: staff see `pri***@gmail.com` in user references | `core/masking.py` |
-| 12 | Model monitoring: approval rate, risk mix, override rate per model version | `services/monitoring.py` |
-| 13 | Two-factor login (OTP app) | Not implemented |
+### 3. Access the Services
+- **Finora Web Application:** http://localhost:3000
+- **Interactive API Docs (Swagger UI):** http://localhost:8000/docs
+- **OpenAPI Specification:** http://localhost:8000/openapi.json
+- **Backend Health Check:** http://localhost:8000/health
+- **Mailpit Email Inbox:** http://localhost:8025
 
-Other rules: role-based access control (Customer, Analyst, Manager, Admin), a versioned rules engine,
-a state machine for application status, and a single error format for every endpoint.
+---
 
-## API (all under `/api/v1`)
+## Seeded Demo Accounts
 
-| Area | Endpoints |
-|---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`; `GET /auth/me` |
-| Admin | `GET /admin/users`, `GET /admin/analysts`, `POST /admin/users`, `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/status`, `POST /admin/users/{id}/unlock` |
-| Profile | `GET/PUT /profile/me`, `POST /profile/me/statement`, `GET /profile/me/statements` |
-| Rules | `GET /rules`, `GET /rules/active`, `POST /rules`, `PUT /rules/{id}`, `PATCH /rules/{id}/activate`, `GET /rules/{id}/versions` |
-| Applications | `POST /applications/draft`, `PUT /applications/{id}`, `POST /applications`, `POST /applications/{id}/submit`, `/submit-info`, `/withdraw`; `GET /applications`, `/applications/{id}`, `/applications/{id}/audit` |
-| Reviews | `POST /reviews/{id}/claim`, `/assign`, `/notes`, `/request-info`, `/reassess`, `/recommend` |
-| Decisions | `POST /decisions/{id}/decide`, `POST /decisions/{id}/second-approval` |
-| Appeals | `POST /appeals/{id}` (customer), `GET /appeals` (manager queue) |
-| Notifications | `GET /notifications`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all` |
-| Alerts | `GET /alerts`, `PATCH /alerts/{id}/acknowledge` |
-| Dashboard | `GET /dashboard/summary`, `/dashboard/export.csv`, `/dashboard/model-monitoring` |
+All demo accounts below are created automatically by `python -m scripts.seed` (and are available as one-click fill pills on the `/login` screen):
 
-The full, always-current list with request and response shapes is at `/docs`.
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Customer** | `customer@finora.dev` | `Customer@123` |
+| **Credit Analyst** | `analyst@finora.dev` | `Analyst@123` |
+| **Credit Analyst 2** | `analyst2@finora.dev` | `Analyst@123` |
+| **Bank Manager** | `manager@finora.dev` | `Manager@123` |
+| **Bank Manager 2 (Second Approver)** | `manager2@finora.dev` | `Manager@123` |
+| **System Administrator** | `admin@finora.dev` | `Admin@123` |
 
-## Project layout
+---
 
+## Running Backend Tests
+
+To run the 211 automated backend tests against PostgreSQL:
+
+```bash
+docker compose exec backend pytest -q
 ```
-finora/
-  docker-compose.yml      starts every service
-  .env.example            settings template (secrets go in .env, never in git)
-  backend/                FastAPI app, worker, Alembic migrations, seed script, tests
-  limitforge_service/     AI model + reason codes
-  bureau_service/         fake credit bureau
-  docs/                   sample CSV statement
-```
+
+---
+
