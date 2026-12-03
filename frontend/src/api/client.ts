@@ -149,8 +149,13 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
     }
   } else if (Array.isArray(body?.detail)) {
     for (const item of body.detail) {
-      const field = item.loc.filter((part) => part !== 'body').join('.');
-      const message = item.msg.replace(/^Value error,\s*/, '');
+      const field = Array.isArray(item?.loc)
+        ? item.loc.filter((part) => part !== 'body').join('.')
+        : '';
+      const message =
+        typeof item?.msg === 'string'
+          ? item.msg.replace(/^Value error,\s*/, '')
+          : 'Invalid value.';
       details.push({ field, message });
       if (field && !fieldErrors[field]) {
         fieldErrors[field] = message;
@@ -158,10 +163,18 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
     }
   }
 
-  const error_code = body?.error_code || defaultErrorCode(response.status);
+  const error_code =
+    typeof body?.error_code === 'string' && body.error_code.trim()
+      ? body.error_code
+      : defaultErrorCode(response.status);
   const message =
-    body?.message ||
-    (typeof body?.detail === 'string' ? body.detail : undefined) ||
+    (typeof body?.message === 'string' && body.message.trim()
+      ? body.message
+      : undefined) ||
+    (typeof body?.detail === 'string' && body.detail.trim()
+      ? body.detail
+      : undefined) ||
+    (details.length > 0 ? details[0].message : undefined) ||
     defaultErrorMessage(response.status);
 
   return new ApiError({

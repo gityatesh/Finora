@@ -17,6 +17,7 @@ interface DemoAccount {
 const DEMO_ACCOUNTS: DemoAccount[] = [
   { label: 'Customer', email: 'customer@finora.dev', password: 'Customer@123' },
   { label: 'Analyst', email: 'analyst@finora.dev', password: 'Analyst@123' },
+  { label: 'Analyst 2', email: 'analyst2@finora.dev', password: 'Analyst@123' },
   { label: 'Manager', email: 'manager@finora.dev', password: 'Manager@123' },
   { label: 'Manager 2', email: 'manager2@finora.dev', password: 'Manager@123' },
   { label: 'Admin', email: 'admin@finora.dev', password: 'Admin@123' },
