@@ -34,7 +34,7 @@ def events(app_id):
 def test_claim_assigns_analyst_and_only_once(client, h):
     app_id = submit(client, h["customer"])
     d = claim(client, h["analyst"], app_id)
-    assert d["application_status"] == "UNDER_REVIEW" and d["assigned_analyst"]["email"] == "analyst@finora.dev"
+    assert d["application_status"] == "UNDER_REVIEW" and d["assigned_analyst"]["email"] == "ana***@finora.dev"
     assert client.post(f"{API}/reviews/{app_id}/claim", headers=h["manager"]).status_code == 409
 
 
@@ -209,8 +209,8 @@ def test_big_override_waits_for_a_second_manager(client, h, fake):
     final = r.json()["application"]
     assert final["application_status"] == "APPROVED"
     dec = final["decisions"][0]
-    assert dec["is_override"] and dec["decided_by"]["email"] == "manager@finora.dev"
-    assert dec["second_approver"]["email"] == "manager2@finora.dev"
+    assert dec["is_override"] and dec["decided_by"]["email"] == "man***@finora.dev"
+    assert dec["second_approver"]["email"] == "man***@finora.dev"
 
 
 def test_second_manager_can_decline_with_a_note(client, h, fake):

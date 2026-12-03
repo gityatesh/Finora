@@ -1,4 +1,5 @@
 """Turn database rows into JSON-safe dicts. Each role only ever gets the fields it may see."""
+from app.core.masking import mask_email
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -16,12 +17,13 @@ def iso(dt):
 def user_brief(u: User | None) -> dict | None:
     if u is None:
         return None
-    return {"user_id": str(u.user_id), "full_name": u.full_name, "email": u.email, "role": u.role_name}
+    return {"user_id": str(u.user_id), "full_name": u.full_name, "email": mask_email(u.email), "role": u.role_name}
 
 
 def serialize_user(u: User) -> dict:
     return {
         **user_brief(u),
+        "email": u.email,                    # account management needs the full address (user_brief masks it)
         "account_status": u.account_status,
         "is_locked": bool(u.locked_until and u.locked_until > datetime.now(timezone.utc)),
         "last_login_at": iso(u.last_login_at),
