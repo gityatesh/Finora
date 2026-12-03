@@ -12,7 +12,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, conflict, forbidden
-from app.models import AppStatus, ApprovalRequest, Assessment, CreditApplication, Decision, DecisionStage, RoleName, User
+from app.models import (
+    Appeal, AppStatus, ApprovalRequest, Assessment, CreditApplication, Decision, DecisionStage, RoleName, User,
+)
 from app.services import audit
 from app.services.alerts import raise_alert
 from app.services.notifications import notify
@@ -64,6 +66,11 @@ def _finalise(db: Session, app: CreditApplication, stage: str, decided_by: User,
                         decision_outcome=outcome, approved_credit_limit=limit, is_override=is_override,
                         decision_reason=reason, customer_explanation=explanation)
     db.add(decision)
+    if stage == DecisionStage.APPEAL:                       # close the customer's appeal in the same transaction
+        appeal = db.scalars(select(Appeal).where(Appeal.application_id == app.application_id)).first()
+        if appeal:
+            appeal.appeal_status = "UPHELD" if outcome == "APPROVED" else "DENIED"
+            appeal.resolved_at = datetime.now(timezone.utc)
     change_state(db, app, outcome, actor, "DECISION_RECORDED",
                  f"{stage.title()} decision {outcome}" + (f" with limit {limit:,.0f}" if limit else "")
                  + (f", confirmed by {second_approver.full_name}" if second_approver else ""))
