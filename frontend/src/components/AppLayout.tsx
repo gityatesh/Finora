@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity,
@@ -20,6 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { alertsApi } from '../api/client';
 import { ROLE_LABELS, useAuth } from '../context/AuthContext';
 import type { Role } from '../types/api';
 import { NotificationBell } from './NotificationBell';
@@ -30,6 +31,7 @@ interface NavItem {
   to: string;
   end?: boolean;
   matchPrefixes?: string[];
+  showAlertBadge?: boolean;
   icon: React.ReactNode;
 }
 
@@ -78,6 +80,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     {
       label: 'Alerts',
       to: '/analyst/alerts',
+      showAlertBadge: true,
       icon: <AlertTriangle className="h-4 w-4" />,
     },
     {
@@ -87,6 +90,12 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     },
   ],
   MANAGER: [
+    {
+      label: 'Overview',
+      to: '/manager',
+      end: true,
+      icon: <LayoutDashboard className="h-4 w-4" />,
+    },
     {
       label: 'Case Queue',
       to: '/analyst',
@@ -105,6 +114,12 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
       icon: <Scale className="h-4 w-4" />,
     },
     {
+      label: 'Staff Alerts',
+      to: '/manager/alerts',
+      showAlertBadge: true,
+      icon: <AlertTriangle className="h-4 w-4" />,
+    },
+    {
       label: 'Portfolio Dashboard',
       to: '/manager/dashboard',
       icon: <BarChart3 className="h-4 w-4" />,
@@ -113,11 +128,6 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
       label: 'Model Monitoring',
       to: '/manager/model-monitoring',
       icon: <Activity className="h-4 w-4" />,
-    },
-    {
-      label: 'Alerts',
-      to: '/manager/alerts',
-      icon: <AlertTriangle className="h-4 w-4" />,
     },
     {
       label: 'Policy Rules',
@@ -162,6 +172,35 @@ export function AppLayout() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [openAlertCount, setOpenAlertCount] = useState(0);
+
+  const isStaff = user?.role === 'ANALYST' || user?.role === 'MANAGER';
+
+  const fetchAlertCount = useCallback(async () => {
+    if (!isStaff) return;
+    try {
+      const res = await alertsApi.list({
+        alert_status: 'OPEN',
+        page: 1,
+        page_size: 1,
+      });
+      setOpenAlertCount(res.open_count);
+    } catch {
+      // Non-blocking badge fetch
+    }
+  }, [isStaff]);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    void fetchAlertCount();
+    const handler = () => {
+      void fetchAlertCount();
+    };
+    window.addEventListener('finora:alerts-updated', handler);
+    return () => {
+      window.removeEventListener('finora:alerts-updated', handler);
+    };
+  }, [fetchAlertCount, isStaff]);
 
   if (!user) return null;
 
@@ -200,7 +239,12 @@ export function AppLayout() {
           }}
         >
           {item.icon}
-          <span>{item.label}</span>
+          <span className="flex-1">{item.label}</span>
+          {item.showAlertBadge && openAlertCount > 0 && (
+            <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold leading-none text-white">
+              {openAlertCount > 99 ? '99+' : openAlertCount}
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>

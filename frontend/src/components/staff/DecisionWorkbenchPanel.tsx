@@ -80,6 +80,9 @@ export function DecisionWorkbenchPanel({
   const [manualRecommendMode, setManualRecommendMode] = useState(false);
   const [recommendNote, setRecommendNote] = useState('');
   const [serverForcedRecommend, setServerForcedRecommend] = useState(false);
+  const [serverOverrideRequired, setServerOverrideRequired] = useState(false);
+  const [justProposedSecondApproval, setJustProposedSecondApproval] =
+    useState(false);
   const [serverOverrideReasons, setServerOverrideReasons] = useState<
     ApiFieldError[]
   >([]);
@@ -106,6 +109,7 @@ export function DecisionWorkbenchPanel({
         : 'APPROVED'
     );
     setServerForcedRecommend(false);
+    setServerOverrideRequired(false);
     setServerOverrideReasons([]);
     setFormError(null);
     setFormErrorCode(undefined);
@@ -133,6 +137,7 @@ export function DecisionWorkbenchPanel({
   );
 
   const isOverride = overrideReasons.length > 0;
+  const effectiveIsOverride = isOverride || serverOverrideRequired;
   const caseBlockedForAnalyst =
     isAnalyst && (!routing.analyst_can_decide || !permissions.can_decide);
   const mustRecommend =
@@ -166,7 +171,7 @@ export function DecisionWorkbenchPanel({
     }
 
     const trimmedReason = decisionReason.trim();
-    if (isOverride && !trimmedReason) {
+    if (effectiveIsOverride && !trimmedReason) {
       setFormError(
         'This decision overrides the AI recommendation or policy rules. A written internal reason is mandatory.'
       );
@@ -205,6 +210,7 @@ export function DecisionWorkbenchPanel({
       });
 
       if (res.result === 'PENDING_SECOND_APPROVAL') {
+        setJustProposedSecondApproval(true);
         showToast({
           type: 'info',
           title: 'Second manager approval required',
@@ -212,6 +218,7 @@ export function DecisionWorkbenchPanel({
             'Override exceeds dual-approval limit and is now awaiting confirmation by a second Bank Manager.',
         });
       } else {
+        setJustProposedSecondApproval(false);
         showToast({
           type: 'success',
           title:
@@ -224,6 +231,7 @@ export function DecisionWorkbenchPanel({
 
       setCustomerExplanation('');
       setDecisionReason('');
+      setServerOverrideRequired(false);
       onUpdated(res.application);
     } catch (err) {
       if (isApiError(err)) {
@@ -244,6 +252,11 @@ export function DecisionWorkbenchPanel({
                 : 'Escalating case to Bank Manager for review.'
             );
           }
+          setFormError(err.message);
+          setFormErrorCode(err.error_code);
+        } else if (err.error_code === 'OVERRIDE_REASON_REQUIRED') {
+          setServerOverrideRequired(true);
+          setServerOverrideReasons(err.details);
           setFormError(err.message);
           setFormErrorCode(err.error_code);
         } else {
@@ -400,6 +413,13 @@ export function DecisionWorkbenchPanel({
       {application_status === 'PENDING_SECOND_APPROVAL' &&
         pending_second_approval && (
           <div className="mt-4 space-y-4">
+            {justProposedSecondApproval && (
+              <AlertBanner
+                variant="success"
+                title="Override Proposed — Pending Second Manager Approval"
+                message="Your override approval exceeds the dual-approval threshold and was NOT finalized. Under the four-eyes rule, a second, different Bank Manager must confirm it before the decision is issued."
+              />
+            )}
             <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-semibold text-purple-800">
@@ -568,16 +588,27 @@ export function DecisionWorkbenchPanel({
                 />
               )}
 
-              {isManager && isOverride && (
-                <AlertBanner
-                  variant="warning"
-                  title="Override Decision Detected"
-                  message="Proceeding with these terms overrides the AI recommendation or policy thresholds. A written internal reason is mandatory."
-                  details={overrideReasons.map((msg) => ({
-                    field: 'Trigger',
-                    message: msg,
-                  }))}
-                />
+              {isManager && effectiveIsOverride && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-900 ring-1 ring-inset ring-amber-300">
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                      Override Decision
+                    </span>
+                  </div>
+                  <AlertBanner
+                    variant="warning"
+                    title="Override Decision Detected"
+                    message="Proceeding with these terms overrides the AI recommendation or active policy rules. A written internal reason is mandatory."
+                    details={[
+                      ...overrideReasons.map((msg) => ({
+                        field: 'Trigger',
+                        message: msg,
+                      })),
+                      ...serverOverrideReasons,
+                    ]}
+                  />
+                </div>
               )}
 
               {needsDualApproval && (
@@ -789,18 +820,21 @@ export function DecisionWorkbenchPanel({
                       Internal Decision Reason{' '}
                       <span className="font-normal text-slate-500">
                         (Staff Only —{' '}
-                        {isOverride ? 'Mandatory for Override' : 'Optional'})
+                        {effectiveIsOverride
+                          ? 'Mandatory for Override'
+                          : 'Optional'}
+                        )
                       </span>
                     </label>
                     <textarea
                       id="decision_reason"
                       rows={2}
-                      required={isOverride}
+                      required={effectiveIsOverride}
                       disabled={submitting}
                       value={decisionReason}
                       onChange={(e) => setDecisionReason(e.target.value)}
                       placeholder={
-                        isOverride
+                        effectiveIsOverride
                           ? 'Explain why you are overriding the AI recommendation or policy rules…'
                           : 'Optional internal underwriting rationale…'
                       }

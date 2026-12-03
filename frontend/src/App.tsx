@@ -15,6 +15,10 @@ import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage';
 import { NotificationsPage } from './pages/customer/NotificationsPage';
 import { ProfilePage } from './pages/customer/ProfilePage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { AppealsQueuePage } from './pages/manager/AppealsQueuePage';
+import { ManagerOverviewPage } from './pages/manager/ManagerOverviewPage';
+import { SecondApprovalsPage } from './pages/manager/SecondApprovalsPage';
+import { StaffAlertsPage } from './pages/staff/StaffAlertsPage';
 import { StaffCaseDetailPage } from './pages/staff/StaffCaseDetailPage';
 import { StaffCaseQueuePage } from './pages/staff/StaffCaseQueuePage';
 
@@ -97,15 +101,7 @@ function AppRoutes() {
             />
           }
         />
-        <Route
-          path="alerts"
-          element={
-            <PlaceholderPage
-              title="Operational Alerts"
-              description="Review assessment failures, high-risk escalations, and SLA alerts."
-            />
-          }
-        />
+        <Route path="alerts" element={<StaffAlertsPage />} />
         <Route
           path="notifications"
           element={
@@ -117,6 +113,18 @@ function AppRoutes() {
         />
       </Route>
 
+      {/* Shared Staff Alerts Center (ANALYST & MANAGER) */}
+      <Route
+        path="/manager/alerts"
+        element={
+          <ProtectedRoute allowedRoles={['ANALYST', 'MANAGER']}>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<StaffAlertsPage />} />
+      </Route>
+
       {/* Bank Manager Workspace */}
       <Route
         path="/manager"
@@ -126,25 +134,9 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<StaffCaseQueuePage />} />
-        <Route
-          path="second-approvals"
-          element={
-            <PlaceholderPage
-              title="Pending Second Approvals (Four-Eyes)"
-              description="Confirm or decline large override approvals proposed by another manager."
-            />
-          }
-        />
-        <Route
-          path="appeals"
-          element={
-            <PlaceholderPage
-              title="Customer Appeals Queue"
-              description="Review and decide customer appeals on rejected applications."
-            />
-          }
-        />
+        <Route index element={<ManagerOverviewPage />} />
+        <Route path="second-approvals" element={<SecondApprovalsPage />} />
+        <Route path="appeals" element={<AppealsQueuePage />} />
         <Route
           path="dashboard"
           element={
@@ -160,15 +152,6 @@ function AppRoutes() {
             <PlaceholderPage
               title="LimitForge Model Monitoring"
               description="Track approval rates, failure rates, risk mix, and override rates per AI model version."
-            />
-          }
-        />
-        <Route
-          path="alerts"
-          element={
-            <PlaceholderPage
-              title="Operational Alerts"
-              description="Acknowledge critical assessment failures, SLA breaches, and second-approval alerts."
             />
           }
         />
