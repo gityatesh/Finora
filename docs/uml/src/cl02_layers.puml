@@ -1,0 +1,126 @@
+@startuml
+!include style.iuml
+title Class Diagram 2: Backend Layers and Key Modules
+left to right direction
+hide empty members
+skinparam classAttributeIconSize 0
+package "Routers (HTTP and RBAC)" {
+  class AuthRouter <<router>> {
+    register, login, logout
+    forgot-password, reset-password
+  }
+  class ApplicationsRouter <<router>> {
+    draft, submit, withdraw
+    submit-info, audit timeline
+  }
+  class ReviewsRouter <<router>> {
+    claim, assign, notes
+    request-info, reassess, recommend
+  }
+  class DecisionsRouter <<router>> {
+    decide, second-approval
+  }
+  class AppealsRouter <<router>> {
+    file_appeal, list appeals
+  }
+  class DashboardRouter <<router>> {
+    summary, export.csv
+    model-monitoring
+  }
+  class OtherRouters <<router>> {
+    admin, profile, rules
+    notifications, alerts
+  }
+}
+package "Services (business logic)" {
+  class DecisionsService <<service>> {
+    +detect_override()
+    -_finalise()
+  }
+  class WorkflowService <<service>> {
+    allowed status transitions
+  }
+  class RulesEngine <<service>> {
+    active_config()
+    versioned thresholds
+  }
+  class AuditService <<service>> {
+    hash-chained audit entries
+  }
+  class AlertsService <<service>> {
+    raise_alert()
+  }
+  class MailerService <<service>> {
+    +queue_email()
+    +send_pending_emails()
+  }
+  class MonitoringService <<service>> {
+    +build_model_monitoring()
+  }
+}
+package "Core (shared tools)" {
+  class Security <<core>> {
+    hash / verify password (Argon2)
+    JWT cookie
+    new_secret_token()
+    hash_token()
+  }
+  class RoleGuards <<core>> {
+    require roles
+  }
+  class RateLimit <<core>> {
+    limit per endpoint
+  }
+  class Masking <<core>> {
+    mask_email()
+  }
+  class ErrorFormat <<core>> {
+    AppError(code, message)
+  }
+}
+package "Models and Schemas" {
+  class Models <<SQLAlchemy>> {
+    19 tables
+  }
+  class Schemas <<Pydantic>> {
+    request validation
+  }
+}
+class Worker <<process>> {
+  +check_sla_breaches()
+  +run_job()
+  +run_email_job()
+}
+class LimitForgeClient <<client>> {
+  HTTP, timeout 5 s
+}
+class BureauClient <<client>> {
+  HTTP, timeout 5 s
+}
+AuthRouter ..> Security
+AuthRouter ..> RateLimit
+AuthRouter ..> MailerService
+ApplicationsRouter ..> WorkflowService
+ApplicationsRouter ..> LimitForgeClient
+ApplicationsRouter ..> BureauClient
+ApplicationsRouter ..> RulesEngine
+ReviewsRouter ..> WorkflowService
+DecisionsRouter ..> DecisionsService
+AppealsRouter ..> DecisionsService
+AppealsRouter ..> AlertsService
+DashboardRouter ..> MonitoringService
+DecisionsService ..> RulesEngine
+DecisionsService ..> AuditService
+DecisionsService ..> AlertsService
+DecisionsService ..> MailerService
+DecisionsService ..> Models
+WorkflowService ..> AuditService
+MailerService ..> Models
+Worker ..> MailerService
+Worker ..> AlertsService
+Worker ..> RulesEngine
+Worker ..> Models
+OtherRouters ..> RoleGuards
+OtherRouters ..> Masking
+OtherRouters ..> Schemas
+@enduml

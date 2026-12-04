@@ -1,0 +1,37 @@
+digraph G {
+  rankdir=TB; fontname="Helvetica"; labelloc=t; label="DFD Level 1: Finora"; nodesep=0.5; ranksep=1.0;
+  node [fontname="Helvetica", fontsize=10]; edge [fontname="Helvetica", fontsize=9];
+  node [shape=box, style=filled, fillcolor="#e6e6e6"];
+  C [label="Customer"]; S [label="Analyst / Manager"]; AD [label="Administrator"];
+  AI [label="LimitForge AI"]; B [label="Credit Bureau"]; ML [label="Mail server"];
+  node [shape=ellipse, style=filled, fillcolor="#eaf2fb"];
+  P1 [label="1.0\nAuthenticate and\nmanage users"];
+  P2 [label="2.0\nManage profile\nand statements"];
+  P3 [label="3.0\nProcess application\nand assessment"];
+  P4 [label="4.0\nReview and\ndecide cases"];
+  P5 [label="5.0\nHandle appeals"];
+  P6 [label="6.0\nNotify, alert\nand send email"];
+  P7 [label="7.0\nDashboard and\nmodel monitoring"];
+  P8 [label="8.0\nMaintain rules"];
+  node [shape=plaintext, style="", fillcolor=white];
+  D1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D1  Users and roles</TD></TR></TABLE>>];
+  D2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D2  Profiles and statements</TD></TR></TABLE>>];
+  D3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D3  Applications, assessments,<BR/>bureau reports, notes</TD></TR></TABLE>>];
+  D4 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D4  Decisions, approvals, appeals</TD></TR></TABLE>>];
+  D5 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D5  Rules and versions</TD></TR></TABLE>>];
+  D6 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D6  Audit log</TD></TR></TABLE>>];
+  D7 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D7  Notifications, alerts,<BR/>email outbox</TD></TR></TABLE>>];
+  C -> P1 [label="register, login,\nreset request"]; AD -> P1 [label="user changes"];
+  P1 -> D1 [label="accounts"]; P1 -> D6 [label="auth events"]; P1 -> D7 [label="reset email"];
+  C -> P2 [label="profile, CSV"]; P2 -> D2;
+  C -> P3 [label="draft, submit, withdraw"]; D2 -> P3 [label="income, expenses"];
+  P3 -> AI [label="features"]; AI -> P3 [label="score, limit,\nreasons"];
+  P3 -> B [label="identity"]; B -> P3 [label="bureau score"];
+  D5 -> P3 [label="active rules"]; P3 -> D3 [label="assessment,\nstatus"]; P3 -> D7 [label="failure alert"];
+  S -> P4 [label="claim, notes,\ndecision"]; D3 -> P4 [label="case detail"]; D5 -> P4 [label="limits"];
+  P4 -> D4 [label="decisions,\napproval request"]; P4 -> D3 [label="new status"]; P4 -> D6 [label="audit entries"]; P4 -> D7 [label="notify, alert"];
+  C -> P5 [label="appeal reason"]; D3 -> P5 [label="status check"]; P5 -> D4 [label="appeal"]; P5 -> D7 [label="alert, notify"];
+  D7 -> P6 [label="queued email,\nSLA scan"]; D3 -> P6 [label="late cases"]; P6 -> ML [label="SMTP"]; P6 -> C [label="notifications"]; P6 -> S [label="alerts"];
+  D3 -> P7; D4 -> P7; P7 -> S [label="summary, CSV,\nmonitoring"];
+  S -> P8 [label="rule edits"]; P8 -> D5 [label="new version"]; P8 -> D6;
+}

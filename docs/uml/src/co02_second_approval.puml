@@ -1,0 +1,24 @@
+@startuml
+!include style.iuml
+title Collaboration Diagram 2: Override with Second Approval
+left to right direction
+object ":ManagerA" as a
+object ":ManagerB" as b
+object ":DecisionsRouter" as r
+object ":DecisionsService" as s
+object ":AlertsService" as al
+object ":AuditService" as au
+object ":PostgreSQL" as db
+object ":MailerService" as m
+a --> r : 1: decide(APPROVED, limit, reason)
+r --> s : 2: decide()
+s --> s : 3: detect_override()
+s --> db : 4: approval_request PENDING, status PENDING_SECOND_APPROVAL
+s --> al : 5: raise alert
+b --> r : 6: second-approval(confirm)
+r --> s : 7: second_approval()
+s --> s : 8: check manager B is not manager A
+s --> db : 9: decision, status APPROVED, notification
+s --> au : 10: audit entry (same transaction)
+s --> m : 11: queue_email(customer)
+@enduml

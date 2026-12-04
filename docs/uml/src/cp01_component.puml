@@ -1,0 +1,30 @@
+@startuml
+!include style.iuml
+title Component Diagram: Finora
+skinparam componentStyle rectangle
+component "Frontend\n(Vite + TypeScript SPA)" as FE
+package "Backend container (FastAPI, port 8000)" {
+  component "Routers\n(HTTP, RBAC)" as RT
+  component "Services\n(workflow, rules, decisions,\naudit, alerts, mailer,\ndashboard, monitoring)" as SV
+  component "Core\n(security, guards, rate limit,\nmasking, errors)" as CR
+  component "Models + Schemas\n(SQLAlchemy, Pydantic)" as MD
+  component "Alembic migration\n(19 tables)" as MG
+}
+component "Worker container\n(APScheduler)" as WK
+component "LimitForge service\n(8001, AI risk model)" as LF
+component "Credit bureau service\n(8002, mock CIBIL)" as BR
+database "PostgreSQL 16" as DB
+component "Mailpit\n(SMTP 1025, web 8025)" as MP
+FE --> RT : REST/JSON /api/v1\n(HTTP-only cookie)
+RT --> SV
+RT --> CR
+SV --> MD
+SV --> CR
+MD --> DB : SQL
+MG --> DB : creates schema
+SV --> LF : HTTP, 5 s timeout
+SV --> BR : HTTP, 5 s timeout
+WK --> SV : emails every 10 s,\nSLA check every 5 min
+WK --> DB : read outbox, late cases
+WK --> MP : SMTP
+@enduml

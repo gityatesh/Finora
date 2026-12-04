@@ -1,0 +1,38 @@
+@startuml
+!include style.iuml
+title Sequence Diagram 2: Override Approval with Maker-Checker
+actor "Manager A" as MA
+actor "Manager B" as MB
+participant "Decisions\nrouter" as R
+participant "Decisions\nservice" as S
+database "PostgreSQL" as DB
+participant "Mailer\n(outbox)" as M
+MA -> R : POST /decisions/{id}/decide\n(APPROVED, limit, reason)
+R -> S : decide(application, manager A)
+S -> DB : load assessment and active rules
+S -> S : detect_override() -> reasons
+alt override without written reason
+  S --> MA : 422 reason required
+else analyst attempts override
+  S --> MA : 403 OVERRIDE_REQUIRES_MANAGER
+else override approval above dual-approval limit
+  S -> DB : approval_request PENDING, status = PENDING_SECOND_APPROVAL
+  S -> DB : create staff alert + audit entry
+  S --> MA : 200 pending second approval
+  MB -> R : POST /decisions/{id}/second-approval (confirm)
+  R -> S : second_approval(manager B)
+  alt manager B is manager A
+    S --> MB : 403 SAME_MANAGER
+  else confirm
+    S -> DB : decision, status APPROVED, notification, audit (one transaction)
+    S -> M : queue_email(customer)
+    S --> MB : 200 approved
+  else decline with note
+    S -> DB : request DECLINED, status back to UNDER_REVIEW
+    S --> MB : 200 declined
+  end
+else normal decision
+  S -> DB : decision, status, notification, audit (one transaction)
+  S --> MA : 200 decided
+end
+@enduml

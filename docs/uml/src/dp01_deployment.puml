@@ -1,0 +1,37 @@
+@startuml
+!include style.iuml
+title Deployment Diagram: Finora with Docker Compose
+node "User's browser" as BR {
+  artifact "Frontend SPA" as FE
+}
+node "Developer machine (Node 22)" as DEV {
+  artifact "npm run dev\n(Vite, port 5173)" as VITE
+}
+node "Docker host (docker compose up)" as HOST {
+  node "backend container\n(python:3.11-slim, uvicorn 2 workers)" as BE {
+    artifact "FastAPI app :8000\n(alembic upgrade head on start)" as API
+  }
+  node "worker container\n(same image)" as WK {
+    artifact "python -m app.worker\n(1 instance only)" as WORK
+  }
+  node "limitforge container" as LF {
+    artifact "AI risk service :8001" as LFA
+  }
+  node "bureau container" as BU {
+    artifact "Mock credit bureau :8002" as BUA
+  }
+  node "db container\n(postgres:16)" as DB {
+    database "finora (host port 5433)\nvolume pgdata" as PG
+  }
+  node "mailpit container" as MP {
+    artifact "SMTP :1025 / web inbox :8025" as MPA
+  }
+}
+BR ..> VITE : loads app
+FE --> API : HTTP/JSON, CORS allow-list
+API --> LFA : HTTP
+API --> BUA : HTTP
+API --> PG : SQL (db:5432)
+WORK --> PG : SQL
+WORK --> MPA : SMTP
+@enduml

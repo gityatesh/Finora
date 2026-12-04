@@ -1,0 +1,49 @@
+@startuml
+!include style.iuml
+title Use Case Diagram: Finora Overview
+left to right direction
+actor Customer
+actor "Credit Analyst" as Analyst
+actor "Bank Manager" as Manager
+actor "System Administrator" as Admin
+actor "LimitForge\nAI service" as AI <<system>>
+actor "Credit Bureau\n(mock)" as Bureau <<system>>
+actor "Mail server\n(Mailpit)" as Mail <<system>>
+Manager -|> Analyst
+rectangle "Finora platform" {
+  usecase "UC-01 Register and log in" as UC1
+  usecase "UC-09 Reset password" as UC9
+  usecase "UC-02 Apply for credit" as UC2
+  usecase "Run AI and bureau\nassessment" as UCA
+  usecase "UC-07 Appeal a rejection" as UC7
+  usecase "UC-03 Review a case" as UC3
+  usecase "UC-04 Decide a case" as UC4
+  usecase "UC-06 Maker-checker\nsecond approval" as UC6
+  usecase "Decide an appeal" as UC7b
+  usecase "UC-05 View dashboard\nand export CSV" as UC5
+  usecase "UC-10 Manage policy rules" as UC10
+  usecase "UC-11 Monitor AI model" as UC11
+  usecase "UC-08 Manage users" as UC8
+}
+Customer --> UC1
+Customer --> UC9
+Customer --> UC2
+Customer --> UC7
+Analyst --> UC3
+Analyst --> UC4
+Analyst --> UC5
+Manager --> UC6
+Manager --> UC7b
+Manager --> UC10
+Manager --> UC11
+Admin --> UC8
+Admin --> UC1
+UC2 ..> UCA : <<include>>
+UC6 ..> UC4 : <<extend>>
+UC7b ..> UC4 : <<extend>>
+UC9 ..> UC1 : <<extend>>
+UCA --> AI
+UCA --> Bureau
+UC9 --> Mail
+UC2 --> Mail
+@enduml

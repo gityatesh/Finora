@@ -1,0 +1,23 @@
+digraph G {
+  rankdir=TB; fontname="Helvetica"; labelloc=t; label="DFD Level 2: Process 4.0 Review and Decide Cases"; nodesep=0.4; ranksep=0.8;
+  node [fontname="Helvetica", fontsize=10]; edge [fontname="Helvetica", fontsize=9];
+  node [shape=box, style=filled, fillcolor="#e6e6e6"];
+  AN [label="Credit Analyst"]; M [label="Bank Manager"]; M2 [label="Second Manager"]; C [label="Customer"];
+  node [shape=ellipse, style=filled, fillcolor="#eaf2fb"];
+  P1 [label="4.1\nClaim or\nassign case"]; P2 [label="4.2\nNotes, info request,\nreassess"];
+  P3 [label="4.3\nDetect override\nand check role"]; P4 [label="4.4\nRecord decision\n(one transaction)"];
+  P5 [label="4.5\nSecond approval\n(maker-checker)"];
+  node [shape=plaintext, style=""];
+  D3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D3  Applications and assessments</TD></TR></TABLE>>];
+  D4 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D4  Decisions and approval requests</TD></TR></TABLE>>];
+  D5 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D5  Rules (dual-approval limit)</TD></TR></TABLE>>];
+  D6 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D6  Audit log</TD></TR></TABLE>>];
+  D7 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D7  Notifications and alerts</TD></TR></TABLE>>];
+  AN -> P1 [label="claim"]; M -> P1 [label="assign"]; P1 -> D3 [label="assignee"]; P1 -> D6;
+  AN -> P2 [label="notes, request, reassess"]; P2 -> D3 [label="notes, assessment"]; P2 -> D7 [label="info request"]; D7 -> C [label="notification"];
+  AN -> P3 [label="decision"]; M -> P3 [label="decision, reason"]; D3 -> P3 [label="assessment, routing"]; D5 -> P3 [label="limits"];
+  P3 -> P4 [label="normal or valid\noverride"]; P3 -> P5 [label="override above\ndual limit"];
+  P4 -> D4 [label="decision"]; P4 -> D3 [label="new status"]; P4 -> D6 [label="audit entry"]; P4 -> D7 [label="notify customer"];
+  P5 -> D4 [label="approval request"]; P5 -> D7 [label="staff alert"]; M2 -> P5 [label="confirm or decline\n(with note)"]; D4 -> P5 [label="pending request"];
+  P5 -> P4 [label="confirmed"]; P5 -> D3 [label="back to review\nif declined"];
+}

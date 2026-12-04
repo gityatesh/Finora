@@ -1,0 +1,13 @@
+@startuml
+!include style.iuml
+title State Chart Diagram 2: Appeal
+[*] --> OPEN : customer files appeal on a REJECTED application
+OPEN --> UPHELD : manager approves at APPEAL stage\n(resolved_at stored)
+OPEN --> DENIED : manager rejects at APPEAL stage\n(resolved_at stored)
+UPHELD --> [*]
+DENIED --> [*]
+note right of OPEN
+Only one appeal per application
+(database unique constraint).
+end note
+@enduml

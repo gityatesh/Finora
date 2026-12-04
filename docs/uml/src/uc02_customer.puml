@@ -1,0 +1,43 @@
+@startuml
+!include style.iuml
+title Use Case Diagram: Customer
+left to right direction
+actor Customer
+actor "LimitForge\nAI service" as AI <<system>>
+actor "Credit Bureau\n(mock)" as Bureau <<system>>
+actor "Mail server" as Mail <<system>>
+rectangle "Finora: customer functions" {
+  usecase "Register" as R
+  usecase "Log in / log out" as L
+  usecase "Forgot and reset password" as FP
+  usecase "Update profile" as P
+  usecase "Upload CSV bank statement" as CSV
+  usecase "Create draft application" as D
+  usecase "Submit application" as S
+  usecase "Run AI and bureau\nassessment" as A
+  usecase "Track status and read\nexplanation" as T
+  usecase "Answer information request" as I
+  usecase "Withdraw application" as W
+  usecase "Appeal a rejection" as AP
+  usecase "View notifications" as N
+}
+Customer --> R
+Customer --> L
+Customer --> P
+Customer --> D
+Customer --> S
+Customer --> T
+Customer --> I
+Customer --> W
+Customer --> AP
+Customer --> N
+FP ..> L : <<extend>>
+CSV ..> P : <<extend>>
+S ..> A : <<include>>
+AP ..> T : <<include>>
+FP --> Mail
+A --> AI
+A --> Bureau
+Customer --> FP
+Customer --> CSV
+@enduml

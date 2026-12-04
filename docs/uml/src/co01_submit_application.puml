@@ -1,0 +1,23 @@
+@startuml
+!include style.iuml
+title Collaboration Diagram 1: Submit Application
+left to right direction
+object ":Customer" as c
+object ":Frontend" as fe
+object ":ApplicationsRouter" as r
+object ":WorkflowService" as w
+object ":LimitForge" as ai
+object ":CreditBureau" as b
+object ":PostgreSQL" as db
+c --> fe : 1: click Submit
+fe --> r : 2: POST /applications/{id}/submit
+r --> db : 3: load draft and profile
+r --> w : 4: validate transition
+r --> ai : 5a: assess(features)  [parallel]
+r --> b : 5b: score(identity)  [parallel]
+ai --> r : 6a: score, limit, reasons
+b --> r : 6b: score and band
+r --> db : 7: store assessment, route, UNDER_REVIEW, audit
+r --> fe : 8: application detail
+fe --> c : 9: show status
+@enduml

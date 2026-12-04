@@ -1,0 +1,50 @@
+@startuml
+!include style.iuml
+title Use Case Diagram: Staff (Analyst, Manager) and Administrator
+left to right direction
+actor "Credit Analyst" as Analyst
+actor "Bank Manager" as Manager
+actor "System Administrator" as Admin
+Manager -|> Analyst
+rectangle "Finora: staff functions" {
+  usecase "Claim a case" as C
+  usecase "Add internal notes" as N
+  usecase "Request more information" as RI
+  usecase "Reassess case" as RA
+  usecase "Decide case (non-override)" as D
+  usecase "Recommend to manager" as RC
+  usecase "View dashboard" as DB
+  usecase "Export CSV" as EX
+  usecase "Assign / reassign case" as AS
+  usecase "Make override decision\n(written reason)" as OV
+  usecase "Second approval\n(different manager)" as SA
+  usecase "Decide appeal" as AP
+  usecase "Manage rules\n(versions, activate)" as RU
+  usecase "Monitor AI model" as MM
+  usecase "Acknowledge alerts" as AL
+  usecase "Create user" as CU
+  usecase "Change role / disable account" as CR
+  usecase "Unlock account" as UN
+}
+Analyst --> C
+Analyst --> N
+Analyst --> RI
+Analyst --> RA
+Analyst --> D
+Analyst --> RC
+Analyst --> DB
+Analyst --> AL
+Manager --> AS
+Manager --> OV
+Manager --> SA
+Manager --> AP
+Manager --> RU
+Manager --> MM
+DB <.. EX : <<extend>>
+OV ..> D : <<extend>>
+SA ..> OV : <<extend>>
+AP ..> D : <<extend>>
+Admin --> CU
+Admin --> CR
+Admin --> UN
+@enduml

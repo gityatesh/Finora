@@ -1,0 +1,112 @@
+@startuml
+!include style.iuml
+title Entity-Relationship Diagram: Finora Database (19 tables)
+hide circle
+skinparam linetype ortho
+entity roles {
+  * name
+}
+entity users {
+  * user_id : UUID
+  --
+  email (unique)
+  password_hash
+  role
+  failed_login_count
+  locked_until
+}
+entity customer_profiles {
+  * profile_id
+  --
+  customer_ref (unique)
+  income, expenses, debt
+}
+entity bank_statements {
+  * id
+}
+entity password_reset_tokens {
+  * id
+  --
+  token_hash (unique)
+}
+entity credit_applications {
+  * application_id
+  --
+  status, requested_limit
+  assigned analyst
+}
+entity assessments {
+  * id
+  --
+  rule_version
+  risk_score, recommendation
+}
+entity bureau_reports {
+  * id
+  --
+  score, band
+}
+entity review_notes {
+  * id
+}
+entity assignments {
+  * id
+}
+entity decisions {
+  * id
+  --
+  stage, outcome
+  unique(application, stage)
+}
+entity approval_requests {
+  * id
+  --
+  status
+}
+entity appeals {
+  * id
+  --
+  unique(application)
+}
+entity decision_rules {
+  * id
+}
+entity rule_versions {
+  * id
+  --
+  config JSON
+}
+entity audit_events {
+  * id
+  --
+  prev_hash, hash
+}
+entity alerts {
+  * id
+}
+entity notifications {
+  * id
+}
+entity email_outbox {
+  * id
+  --
+  status, attempts
+}
+roles ||--o{ users
+users ||--o| customer_profiles
+customer_profiles ||--o{ bank_statements
+users ||--o{ password_reset_tokens
+customer_profiles ||--o{ credit_applications
+credit_applications ||--o{ assessments
+credit_applications ||--o{ bureau_reports
+credit_applications ||--o{ review_notes
+credit_applications ||--o{ assignments
+credit_applications ||--o{ decisions
+credit_applications ||--o| appeals
+decisions ||--o| approval_requests
+decision_rules ||--o{ rule_versions
+rule_versions ||--o{ assessments
+users ||--o{ notifications
+users ||--o{ audit_events
+credit_applications ||--o{ alerts
+@enduml

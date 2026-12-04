@@ -1,0 +1,34 @@
+@startuml
+!include style.iuml
+title Sequence Diagram 1: Customer Submits an Application (parallel assessment)
+actor Customer
+participant "Frontend" as FE
+participant "Applications\nrouter" as R
+participant "Workflow /\nrules engine" as W
+participant "LimitForge\nAI (8001)" as AI
+participant "Credit Bureau\n(8002)" as B
+database "PostgreSQL" as DB
+Customer -> FE : click Submit
+FE -> R : POST /applications/{id}/submit (cookie)
+R -> R : check role CUSTOMER and ownership
+R -> DB : load draft + customer profile
+R -> W : validate transition DRAFT -> SUBMITTED
+R -> DB : save submission date
+par run in parallel (timeout 5 s each)
+  R -> AI : features (income, expenses, debt, ...)
+  AI --> R : risk score, recommended limit, reason codes
+else
+  R -> B : applicant identity
+  B --> R : score 300-900 and band
+end
+alt both calls succeeded
+  R -> DB : store assessment COMPLETED (rule version)
+else a call failed
+  R -> DB : store assessment FAILED + error detail
+  R -> DB : create staff alert
+end
+R -> W : route case by active rules (high risk, DTI, bureau)
+R -> DB : status = UNDER_REVIEW, write audit entry
+R --> FE : 200 application detail
+FE --> Customer : show "Under review"
+@enduml

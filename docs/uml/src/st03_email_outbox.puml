@@ -1,0 +1,10 @@
+@startuml
+!include style.iuml
+title State Chart Diagram 3: Email Outbox Item
+[*] --> PENDING : queue_email() inside the request transaction
+PENDING --> SENT : worker sends via SMTP
+PENDING --> PENDING : send fails and attempts < 5\n(retry in next run)
+PENDING --> FAILED : send fails and attempts = 5
+SENT --> [*]
+FAILED --> [*]
+@enduml

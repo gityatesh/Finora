@@ -1,0 +1,145 @@
+@startuml
+!include style.iuml
+title Class Diagram 1: Domain Model (main entities)
+hide empty methods
+skinparam classAttributeIconSize 0
+enum Role {
+  CUSTOMER
+  ANALYST
+  MANAGER
+  ADMIN
+}
+class User {
+  user_id : UUID
+  full_name
+  email (unique)
+  password_hash (Argon2)
+  account_status
+  failed_login_count
+  locked_until
+  last_login
+}
+class CustomerProfile {
+  customer_ref (unique)
+  annual_income
+  monthly_expenses
+  existing_debt
+  employment_status
+  credit_history_months
+  source : TYPED|STATEMENT
+}
+class BankStatement {
+  filename
+  parsed_income
+  parsed_expenses
+}
+class CreditApplication {
+  application_id
+  status
+  requested_limit
+  purpose
+  submitted_at
+  updated_at
+}
+class Assessment {
+  model_name, model_version
+  status : COMPLETED|FAILED
+  spending_forecast
+  risk_score, risk_category
+  recommended_limit
+  recommendation
+  reason_codes
+  error_detail
+}
+class BureauReport {
+  provider
+  status
+  score (300-900)
+  band
+}
+class ReviewNote {
+  text
+}
+class Assignment {
+  assigned_at
+}
+class Decision {
+  stage : INITIAL|APPEAL
+  outcome : APPROVED|REJECTED
+  approved_limit
+  is_override
+  internal_reason
+  customer_explanation
+}
+class ApprovalRequest {
+  proposed_outcome
+  proposed_limit
+  status : PENDING|CONFIRMED|DECLINED
+  review_note
+}
+class Appeal {
+  reason
+  status : OPEN|UPHELD|DENIED
+  submitted_at
+  resolved_at
+}
+class DecisionRule {
+  name
+  description
+  is_active
+}
+class RuleVersion {
+  version_no
+  config_json
+}
+class AuditEvent {
+  event_type
+  description
+  prev_hash
+  hash
+}
+class Alert {
+  type
+  message
+  severity
+  status
+}
+class Notification {
+  message
+  is_read
+}
+class EmailOutbox {
+  to_address
+  subject
+  body
+  status
+  attempts
+  last_error
+}
+class PasswordResetToken {
+  token_hash (unique)
+  expires_at
+  used_at
+}
+User "*" --> "1" Role
+User "1" -- "0..1" CustomerProfile : is a customer
+CustomerProfile "1" -- "*" BankStatement
+CustomerProfile "1" -- "*" CreditApplication : applies
+User "0..1" <-- "*" CreditApplication : assigned analyst
+CreditApplication "1" *-- "*" Assessment
+CreditApplication "1" *-- "*" BureauReport
+CreditApplication "1" *-- "*" ReviewNote
+CreditApplication "1" *-- "*" Assignment
+CreditApplication "1" *-- "0..2" Decision : one per stage
+CreditApplication "1" -- "0..1" Appeal : once only
+Decision "1" -- "0..1" ApprovalRequest
+Decision "*" --> "1" Assessment
+Decision "*" --> "1" User : decided by
+ApprovalRequest "*" --> "1" User : proposer
+DecisionRule "1" *-- "*" RuleVersion
+Assessment "*" --> "1" RuleVersion : made under
+User "1" -- "*" PasswordResetToken
+User "1" -- "*" Notification
+User "1" -- "*" AuditEvent : actor
+CreditApplication "1" -- "*" Alert
+@enduml

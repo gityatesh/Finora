@@ -1,0 +1,12 @@
+@startuml
+!include style.iuml
+title State Chart Diagram 5: Login Lockout
+[*] --> Active
+Active --> Active : correct password\n(failed count reset)
+Active --> Active : wrong password, fewer than 5 failures
+Active --> Locked : 5th consecutive failure\n(locked for 15 minutes)
+Locked --> Active : lock time passes
+Locked --> Active : admin unlocks account
+Locked --> Active : password reset completed
+Locked --> Locked : any login attempt\n(ACCOUNT_LOCKED even if correct)
+@enduml

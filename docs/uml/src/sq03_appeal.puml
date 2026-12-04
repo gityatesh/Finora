@@ -1,0 +1,28 @@
+@startuml
+!include style.iuml
+title Sequence Diagram 3: Customer Appeals a Rejection and a Manager Decides
+actor Customer
+actor Manager
+participant "Appeals\nrouter" as AR
+participant "Decisions\nservice" as DS
+database "PostgreSQL" as DB
+Customer -> AR : POST /appeals/{application_id}\n{reason, 10-2000 chars}
+AR -> DB : load application (own, status REJECTED?)
+alt status is not REJECTED
+  AR --> Customer : 409 APPEAL_NOT_ALLOWED
+else already appealed
+  AR --> Customer : 409 APPEAL_ALREADY_FILED
+else first appeal
+  AR -> DB : insert appeal OPEN (unique per application)
+  note right: A double click is stopped\nby the database constraint
+  AR -> DB : status = UNDER_APPEAL
+  AR -> DB : staff alert, notify every active manager, acknowledge customer
+  AR --> Customer : 201 appeal filed
+end
+Manager -> AR : GET /appeals?status=OPEN
+AR --> Manager : appeals queue (newest first)
+Manager -> DS : POST /decisions/{id}/decide (stage APPEAL)
+DS -> DB : decision at APPEAL stage
+DS -> DB : _finalise: appeal = UPHELD (approved) or DENIED (rejected),\nresolved_at, status, notification, audit
+DS --> Manager : 200 appeal decided
+@enduml

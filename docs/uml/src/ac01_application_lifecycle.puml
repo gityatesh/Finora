@@ -1,0 +1,54 @@
+@startuml
+!include style.iuml
+title Activity Diagram with Swimlanes: Credit Application from Submission to Decision
+|Customer|
+start
+:Complete profile\n(or upload CSV statement);
+:Create draft with limit and purpose;
+:Submit application;
+|Finora system|
+fork
+  :Call LimitForge AI\n(timeout 5 s);
+fork again
+  :Call credit bureau\n(timeout 5 s);
+end fork
+if (Both calls succeeded?) then (yes)
+  :Store assessment (COMPLETED)\nwith rule version;
+else (no)
+  :Store assessment as FAILED;
+  :Raise staff alert;
+endif
+:Route case using active rules\n(high risk, DTI, bureau);
+:Status = UNDER_REVIEW;
+|Credit Analyst|
+:Claim case;
+repeat
+  :Read score, reason codes,\nbureau report, notes;
+  if (More information needed?) then (yes)
+    :Request information;
+    |Customer|
+    :Answer request;
+    |Credit Analyst|
+  endif
+repeat while (Still not ready to decide?) is (yes)
+->no;
+|Finora system|
+if (Is it an override or reserved\nfor a manager?) then (yes)
+  |Credit Analyst|
+  :Recommend to manager;
+  |Bank Manager|
+  :Decide with written reason;
+else (no)
+  |Credit Analyst|
+  :Decide APPROVED or REJECTED;
+endif
+|Finora system|
+:Record decision, change status,\nnotify customer, write audit entry\n(one transaction);
+|Customer|
+:Read decision and explanation;
+if (Rejected?) then (yes)
+  :May file one appeal;
+else (no)
+endif
+stop
+@enduml

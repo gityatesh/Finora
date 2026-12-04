@@ -1,0 +1,28 @@
+@startuml
+!include style.iuml
+title State Chart Diagram 1: Credit Application Status
+[*] --> DRAFT : customer creates draft
+DRAFT --> SUBMITTED : customer submits
+SUBMITTED --> UNDER_REVIEW : assessment stored and case routed
+UNDER_REVIEW --> NEEDS_INFORMATION : staff request information
+NEEDS_INFORMATION --> UNDER_REVIEW : customer answers
+DRAFT --> WITHDRAWN : customer withdraws
+NEEDS_INFORMATION --> WITHDRAWN : customer withdraws (while allowed)
+UNDER_REVIEW --> APPROVED : staff approve
+UNDER_REVIEW --> REJECTED : staff reject
+UNDER_REVIEW --> PENDING_SECOND_APPROVAL : manager override above\ndual-approval limit
+PENDING_SECOND_APPROVAL --> APPROVED : different manager confirms
+PENDING_SECOND_APPROVAL --> UNDER_REVIEW : declined (initial stage)
+PENDING_SECOND_APPROVAL --> UNDER_APPEAL : declined (appeal stage)
+PENDING_SECOND_APPROVAL --> REJECTED : allowed by workflow rules
+REJECTED --> UNDER_APPEAL : customer files appeal (once)
+UNDER_APPEAL --> APPROVED : manager upholds
+UNDER_APPEAL --> REJECTED : manager denies
+UNDER_APPEAL --> PENDING_SECOND_APPROVAL : override above limit\nat appeal stage
+APPROVED --> [*]
+WITHDRAWN --> [*]
+note bottom of SUBMITTED
+Early statuses (DRAFT, SUBMITTED, NEEDS_INFORMATION, WITHDRAWN)
+are defined in backend/app/services/workflow.py.
+end note
+@enduml

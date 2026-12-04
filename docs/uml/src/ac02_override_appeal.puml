@@ -1,0 +1,49 @@
+@startuml
+!include style.iuml
+title Activity Diagram with Swimlanes: Override, Maker-Checker Approval and Appeal
+|Bank Manager (A)|
+start
+:Open case under review;
+:Choose APPROVED against advice\n(override) and write reason;
+|Finora system|
+if (Override approval above\ndual-approval limit?) then (yes)
+  :Status = PENDING_SECOND_APPROVAL;
+  :Raise staff alert;
+  |Bank Manager (B)|
+  :Review proposed approval;
+  if (Same manager as A?) then (yes)
+    |Finora system|
+    :Refuse (SAME_MANAGER);
+    stop
+  else (no)
+  endif
+  if (Confirm?) then (confirm)
+    |Finora system|
+    :Finalise APPROVED;
+  else (decline with note)
+    |Finora system|
+    :Return case to review;
+    stop
+  endif
+else (no)
+  :Finalise decision directly;
+endif
+:Notify customer and write audit entry;
+|Customer|
+:Read outcome;
+if (Application REJECTED?) then (yes)
+  :File appeal (10 to 2000 characters);
+  |Finora system|
+  if (First appeal on rejected case?) then (yes)
+    :Create appeal, status UNDER_APPEAL;
+    :Alert staff, notify managers;
+    |Bank Manager (A)|
+    :Decide appeal;
+    |Finora system|
+    :Appeal = UPHELD (approved)\nor DENIED (rejected);
+  else (no)
+    :Refuse (APPEAL_ALREADY_FILED\nor APPEAL_NOT_ALLOWED);
+  endif
+endif
+stop
+@enduml

@@ -1,0 +1,23 @@
+digraph G {
+  rankdir=LR; nodesep=0.9; ranksep=2.2; fontname="Helvetica"; labelloc=t; label="DFD Level 0: Context Diagram";
+  node [fontname="Helvetica", fontsize=11]; edge [fontname="Helvetica", fontsize=10];
+  P [label="0\nFinora\nCredit Decision and\nRisk Management\nSystem", shape=circle, style=filled, fillcolor="#eaf2fb", width=2.2];
+  node [shape=box, style=filled, fillcolor="#e6e6e6"];
+  C [label="Customer"]; A [label="Credit Analyst"]; M [label="Bank Manager"]; AD [label="System Administrator"];
+  AI [label="LimitForge\nAI service"]; B [label="Credit Bureau\n(mock)"]; ML [label="Mail server"];
+  {rank=same; C; A; M; AD;}
+  {rank=same; AI; B; ML;}
+  C -> P [label="registration, login, profile,\nCSV statement, application,\ninfo reply, appeal"];
+  P -> C [label="status, decision explanation,\nnotifications, reset email link"];
+  A -> P [label="claim, notes, info request,\nreassess, decision"];
+  P -> A [label="queue, assessment,\nreason codes, alerts"];
+  M -> P [label="assign, override, second approval,\nappeal decision, rules"];
+  P -> M [label="alerts, appeals queue,\ndashboard, model monitoring"];
+  AD -> P [label="create user, role,\nenable/disable, unlock"];
+  P -> AD [label="user list, audit confirmation"];
+  P -> AI [label="applicant features"];
+  AI -> P [label="risk score, recommended limit,\nreason codes"];
+  P -> B [label="applicant identity"];
+  B -> P [label="score 300-900, band"];
+  P -> ML [label="queued emails (SMTP)"];
+}

@@ -109,3 +109,7 @@ docker compose exec backend pytest -q
 
 ---
 
+
+## UML Diagrams
+
+All design diagrams (use cases, activity, data flow, class, sequence, collaboration, state, component, deployment and ER) are in [docs/uml](docs/uml/README.md). Editable sources are in `docs/uml/src`.

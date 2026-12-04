@@ -1,0 +1,24 @@
+digraph G {
+  rankdir=TB; fontname="Helvetica"; labelloc=t; label="DFD Level 2: Process 3.0 Process Application and Assessment"; nodesep=0.4; ranksep=0.8;
+  node [fontname="Helvetica", fontsize=10]; edge [fontname="Helvetica", fontsize=9];
+  node [shape=box, style=filled, fillcolor="#e6e6e6"];
+  C [label="Customer"]; AI [label="LimitForge AI"]; B [label="Credit Bureau"]; S [label="Staff"];
+  node [shape=ellipse, style=filled, fillcolor="#eaf2fb"];
+  P1 [label="3.1\nCreate or edit\ndraft"]; P2 [label="3.2\nSubmit and\nvalidate"];
+  P3 [label="3.3\nRun AI and bureau\ncalls in parallel"]; P4 [label="3.4\nStore\nassessment"];
+  P5 [label="3.5\nRoute case\nby active rules"]; P6 [label="3.6\nWithdraw or\nanswer info request"];
+  node [shape=plaintext, style=""];
+  D2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D2  Profiles and statements</TD></TR></TABLE>>];
+  D3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D3  Applications and assessments</TD></TR></TABLE>>];
+  D5 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D5  Rules and versions</TD></TR></TABLE>>];
+  D7 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD SIDES="TB" BGCOLOR="#fff8dc">D7  Alerts and notifications</TD></TR></TABLE>>];
+  C -> P1 [label="limit, purpose"]; P1 -> D3 [label="draft"];
+  C -> P2 [label="submit"]; D3 -> P2 [label="draft"]; D2 -> P2 [label="income, expenses"];
+  P2 -> P3 [label="validated\napplication"];
+  P3 -> AI [label="features"]; AI -> P3 [label="score, limit, reasons"];
+  P3 -> B [label="identity"]; B -> P3 [label="score, band"];
+  P3 -> P4 [label="both results\nor failure"]; D5 -> P4 [label="rule version"];
+  P4 -> D3 [label="assessment"]; P4 -> D7 [label="alert if FAILED"]; D7 -> S [label="alert"];
+  P4 -> P5 [label="assessment"]; D5 -> P5 [label="thresholds"]; P5 -> D3 [label="routing, UNDER_REVIEW"];
+  C -> P6 [label="withdraw, reply"]; P6 -> D3 [label="status, reply"];
+}

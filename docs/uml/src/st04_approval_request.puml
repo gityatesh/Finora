@@ -1,0 +1,10 @@
+@startuml
+!include style.iuml
+title State Chart Diagram 4: Maker-Checker Approval Request
+[*] --> PENDING : manager A approves an override above dual-approval limit
+PENDING --> CONFIRMED : different manager B confirms\n(decision finalised as APPROVED)
+PENDING --> DECLINED : manager B declines with a written note\n(case returns to review)
+PENDING --> PENDING : manager A tries to confirm own request\n[refused: SAME_MANAGER]
+CONFIRMED --> [*]
+DECLINED --> [*]
+@enduml

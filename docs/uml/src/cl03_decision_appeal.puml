@@ -1,0 +1,73 @@
+@startuml
+!include style.iuml
+title Class Diagram 3: Decision, Override, Maker-Checker and Appeal
+hide empty methods
+skinparam classAttributeIconSize 0
+enum DecisionStage {
+  INITIAL
+  APPEAL
+}
+enum Outcome {
+  APPROVED
+  REJECTED
+}
+enum ApprovalStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+}
+enum AppealStatus {
+  OPEN
+  UPHELD
+  DENIED
+}
+class CreditApplication {
+  status
+  requested_limit
+}
+class Decision {
+  stage
+  outcome
+  approved_limit
+  is_override
+  internal_reason
+  customer_explanation
+}
+class ApprovalRequest {
+  proposed_outcome
+  proposed_limit
+  status
+  review_note
+}
+class Appeal {
+  reason (10-2000 chars)
+  status
+  submitted_at
+  resolved_at
+}
+class User {
+  role
+}
+class "DecisionsService" as DS << (S,#ccddff) service >> {
+  +detect_override(assessment, outcome, limit) : reasons[]
+  -_finalise(stage, outcome, ...)
+}
+CreditApplication "1" *-- "0..2" Decision : unique(application, stage)
+CreditApplication "1" -- "0..1" Appeal : unique(application)
+Decision "1" -- "0..1" ApprovalRequest
+Decision --> DecisionStage
+Decision --> Outcome
+ApprovalRequest --> ApprovalStatus
+Appeal --> AppealStatus
+ApprovalRequest "*" --> "1" User : proposed by (manager A)
+ApprovalRequest "*" --> "0..1" User : reviewed by (manager B != A)
+Decision "*" --> "1" User : decided by
+DS ..> Decision : creates
+DS ..> ApprovalRequest : creates above dual limit
+DS ..> Appeal : closes UPHELD / DENIED at APPEAL stage
+note right of DS
+  Override reasons: no completed assessment, DECLINE advice,
+  limit above recommended, high risk, DTI breach, weak bureau,
+  or rejecting an approve recommendation.
+end note
+@enduml
