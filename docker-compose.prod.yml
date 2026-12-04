@@ -1,0 +1,28 @@
+services:
+  db:
+    ports: !reset []
+  limitforge:
+    ports: !reset []
+  bureau:
+    ports: !reset []
+  mailpit:
+    ports: !reset []
+  backend:
+    ports: !reset []
+    environment:
+      COOKIE_SECURE: "true"
+      CORS_ORIGINS: https://finora-yatesh.eastasia.cloudapp.azure.com
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend/dist:/srv:ro
+      - caddy_data:/data
+    depends_on:
+      - backend
+volumes:
+  caddy_data:
